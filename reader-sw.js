@@ -1,10 +1,11 @@
 /* App files only. User books remain in the reader's existing local database. */
-const CACHE = 'ebook-reader-app-mobile-26';
+const CACHE = 'ebook-reader-app-mobile-27';
 const CORE = [
   './manifest.webmanifest', './reader-app.webmanifest', './reader-pwa.css?v=1', './reader-pwa.js?v=4',
   './icons/reader.svg', './icons/reader-192.png', './icons/reader-512.png', './icons/reader-maskable-512.png',
   './sounds/standalone-title.mp3', './sounds/bracket-title.mp3', './sounds/quote-revised.mp3', './sounds/summary.mp3',
-  './', './index.html', './reader-appearance.js?v=2', './reader-appearance.css?v=2', './reader-speech.js?v=22', './reader-speech.css?v=9',
+  './', './index.html', './reader-appearance.js?v=3', './reader-appearance.css?v=3', './reader-speech.js?v=22', './reader-speech.css?v=9',
+  './reader-textures/concrete.webp', './reader-textures/plaster.webp', './reader-textures/patina.webp', './reader-textures/grain.webp',
   './reader-insights.css?v=9', './reader-insights-data.js?v=15',
   './reader-insights.js?v=15', './reader-insights-nav.js?v=11',
   './supertonic3/browser-worker.mjs?v=3', './supertonic3/asset-list.mjs', './supertonic3/upstream.mjs?v=2',

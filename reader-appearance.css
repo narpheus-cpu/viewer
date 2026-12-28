@@ -14,7 +14,7 @@
 .ra-preview{padding:10px;margin-top:10px;line-height:1.55;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:4px}
 .ra-status{margin:4px 0;font-size:12px}
 .ra-status:empty{display:none}
-:root[data-reader-appearance] :is(#pageSpread .page,#sentenceText,.ra-preview){
+:root[data-reader-appearance] :is(#pageSpread,.ra-preview){
   background-color:var(--ra-background,var(--paper));
   background-image:var(--ra-pattern,none);
   background-size:var(--ra-size,auto);
@@ -22,6 +22,8 @@
   background-position:center;
   color:var(--ra-ink,var(--ink));
 }
+:root[data-reader-appearance] #pageSpread :is(.page,#sentenceReading,#sentenceText){background:transparent}
+:root[data-reader-appearance] #sentenceText{color:var(--ra-ink,var(--ink))}
 :root[data-reader-appearance] #pageSpread .page-inner{color:var(--ra-ink,var(--ink))}
 :root[data-reader-appearance] :is(.page-inner,#sentenceText,.ra-preview) [data-reader-style=single]{font-family:var(--ra-single-font,inherit);font-size:var(--ra-single-size,inherit);color:var(--ra-single-ink,inherit)}
 :root[data-reader-appearance] :is(.page-inner,#sentenceText,.ra-preview) [data-reader-style=double]{font-family:var(--ra-double-font,inherit);font-size:var(--ra-double-size,inherit);color:var(--ra-double-ink,inherit)}
@@ -71,3 +73,173 @@
 .viewer-settings-scroll [hidden]{display:none!important}
 .viewer-font-details{margin-top:12px}
 .viewer-font-details summary{cursor:pointer;padding:7px 0}
+
+/* Toolbar controls share one palette across page, speech and chapter rows. */
+.ra-appearance-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ra-toolbar-preview,.ra-heading-preview{margin:8px 0 12px;border:1px solid var(--line);border-radius:6px;padding:8px}
+.ra-toolbar-preview{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.ra-toolbar-preview strong{margin-inline-end:auto}
+.ra-toolbar-preview-button{border:1px solid;padding:4px 6px;font-size:12px}
+.ra-toolbar-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.ra-toolbar-more{margin:10px 0;padding:7px 0;border-top:1px solid var(--line)}
+.ra-toolbar-more summary{cursor:pointer;margin-bottom:6px}
+:root[data-reader-toolbar-theme] :is(.bookhead,#speechToolbar,#chapterNav),.ra-toolbar-preview{
+  color:var(--ra-bar-ink);
+  background-color:var(--ra-bar-bg);
+  background-image:var(--ra-bar-pattern);
+  background-size:var(--ra-bar-tile);
+  background-repeat:var(--ra-bar-repeat);
+  background-position:center;
+  border-color:var(--ra-bar-border);
+  font-family:var(--ra-bar-font,inherit);
+}
+:root[data-reader-toolbar-theme] :is(.bookhead,#speechToolbar,#chapterNav) :is(button,select,input:not([type=range],[type=checkbox])),
+.ra-toolbar-preview-button{
+  color:var(--ra-bar-button-ink);
+  background:var(--ra-bar-button);
+  border-color:var(--ra-bar-border);
+  border-radius:var(--ra-bar-radius);
+  font-family:var(--ra-bar-font,inherit);
+}
+:root[data-reader-toolbar-theme] :is(.bookhead,#speechToolbar,#chapterNav) :is(button:hover:not(:disabled),button[aria-pressed=true],button:focus-visible),
+.ra-toolbar-preview-button.is-selected{
+  background:var(--ra-bar-accent);
+  color:var(--ra-bar-accent-ink);
+}
+:root[data-reader-toolbar-theme] :is(.bookhead,#speechToolbar,#chapterNav) :is(.booktitle,#counter,#chapterProgress,#speechCompactStatus,.button-note){
+  color:inherit;
+}
+:root[data-reader-toolbar-theme] #speechToolbar .speech-settings-body{
+  color:var(--ra-bar-ink);
+  background:var(--ra-bar-bg);
+  border-color:var(--ra-bar-border);
+  --muted:var(--ra-bar-ink);
+}
+:root[data-reader-toolbar-theme] .bookhead input::placeholder{color:currentColor;opacity:.75}
+
+/* Notes remain recognizable without a fixed gray patch or black ink. */
+:root[data-reader-appearance] :is(.page-inner,#sentenceText) :is(.reader-note,.reader-year){
+  background:transparent;
+  color:inherit;
+  -webkit-text-fill-color:currentColor;
+  text-decoration-color:currentColor;
+  border-bottom-color:currentColor;
+}
+:root[data-reader-appearance] :is(.page-inner,#sentenceText) :is(.reader-note,.reader-year) *{
+  -webkit-text-fill-color:currentColor;
+}
+:root[data-reader-appearance] :is(.page-inner,#sentenceText) :is(.reader-note,.reader-year) :not([data-reader-style]){
+  color:inherit;
+}
+
+/* Plain source headings use the same design in preview, pagination and narration. */
+.ra-heading-preview{
+  background:var(--paper);
+  color:var(--ink);
+}
+:root[data-reader-appearance] .ra-heading-preview{
+  background:var(--ra-background,var(--paper));
+  color:var(--ra-ink,var(--ink));
+}
+:root[data-reader-heading] :is(.page-inner,#sentenceText,.ra-heading-preview) [data-reader-title=plain]{
+  font-family:var(--ra-heading-font,inherit);
+  font-size:var(--ra-heading-size,inherit);
+}
+:root[data-reader-heading]:not([data-reader-heading=original]) :is(.page-inner,#sentenceText,.ra-heading-preview) [data-reader-title=plain]{
+  background:var(--ra-heading-display-bg,transparent)!important;
+  color:var(--ra-heading-ink,inherit)!important;
+  -webkit-text-fill-color:currentColor!important;
+  font-weight:700;
+}
+:root[data-reader-heading=line] :is(.page-inner,#sentenceText,.ra-heading-preview) [data-reader-title=plain]{
+  border-inline-start:3px solid var(--ra-heading-line,currentColor);
+  padding-inline-start:.55em;
+}
+:root[data-reader-heading=fill] :is(.page-inner,#sentenceText,.ra-heading-preview) [data-reader-title=plain]{
+  --ra-heading-display-bg:var(--ra-heading-bg,color-mix(in srgb,currentColor 12%,transparent));
+  padding:.16em .45em;
+  border-radius:4px;
+}
+:root[data-reader-heading=original] .ra-heading-preview [data-reader-title=plain]{background:#000;color:#fff}
+:root[data-reader-heading]:not([data-reader-heading=original]) :is(.page-inner,#sentenceText) [data-reader-title=plain] *{
+  color:inherit!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+:root[data-reader-heading]:not([data-reader-heading=original]) [data-reader-title=plain]::highlight(speech-current-sentence){
+  background:transparent;
+  color:currentColor;
+  text-decoration:underline 2px;
+}
+:root[data-reader-heading]:not([data-reader-heading=original]) [data-reader-title=plain] mark.speech-sentence{
+  background:transparent!important;
+  color:inherit!important;
+  -webkit-text-fill-color:currentColor!important;
+  text-decoration:underline 2px;
+}
+
+:is(.page-inner,#sentenceText,.ra-heading-preview) [data-reader-markdown-emphasis]{
+  font-style:var(--ra-md-style,italic);
+  font-weight:var(--ra-md-weight,inherit);
+  font-family:var(--ra-md-font,inherit);
+  font-size:var(--ra-md-size,inherit);
+  text-decoration:var(--ra-md-decoration,none);
+  color:var(--ra-md-ink,inherit);
+  -webkit-text-fill-color:currentColor;
+  background-color:var(--ra-md-bg,transparent);
+}
+
+/* Reference textures from the UNMASKING panel. The paper surface is the
+   whole spread, so a texture never restarts at the center fold. */
+:root[data-reader-page-texture=concrete]{--ra-page-texture:url("./reader-textures/concrete.webp");--ra-page-brightness:.69;--ra-page-contrast:1.85}
+:root[data-reader-page-texture=plaster]{--ra-page-texture:url("./reader-textures/plaster.webp");--ra-page-brightness:.64;--ra-page-contrast:2.4}
+:root[data-reader-page-texture=patina]{--ra-page-texture:url("./reader-textures/patina.webp");--ra-page-brightness:.75;--ra-page-contrast:1.85}
+:root[data-reader-bar-texture=concrete]{--ra-bar-texture:url("./reader-textures/concrete.webp");--ra-bar-brightness:.69;--ra-bar-contrast:1.85}
+:root[data-reader-bar-texture=plaster]{--ra-bar-texture:url("./reader-textures/plaster.webp");--ra-bar-brightness:.64;--ra-bar-contrast:2.4}
+:root[data-reader-bar-texture=patina]{--ra-bar-texture:url("./reader-textures/patina.webp");--ra-bar-brightness:.75;--ra-bar-contrast:1.85}
+:root[data-reader-appearance][data-reader-page-texture]:not([data-reader-page-texture=none]) :is(#pageSpread,.ra-preview){
+  position:relative;
+  isolation:isolate;
+  --ra-surface:var(--ra-page-texture);
+  --ra-brightness:var(--ra-page-brightness);
+  --ra-contrast:var(--ra-page-contrast);
+  --ra-surface-opacity:var(--ra-page-texture-opacity);
+  --ra-grain-opacity:var(--ra-page-grain-opacity);
+}
+:root[data-reader-bar-texture]:not([data-reader-bar-texture=none]) .ra-toolbar-preview,
+:root[data-reader-toolbar-theme][data-reader-bar-texture]:not([data-reader-bar-texture=none]) :is(.bookhead,#speechToolbar,#chapterNav){
+  position:relative;
+  isolation:isolate;
+  --ra-surface:var(--ra-bar-texture);
+  --ra-brightness:var(--ra-bar-brightness);
+  --ra-contrast:var(--ra-bar-contrast);
+  --ra-surface-opacity:var(--ra-bar-texture-opacity);
+  --ra-grain-opacity:var(--ra-bar-grain-opacity);
+}
+:root[data-reader-appearance][data-reader-page-texture]:not([data-reader-page-texture=none]) :is(#pageSpread,.ra-preview)::before,
+:root[data-reader-bar-texture]:not([data-reader-bar-texture=none]) .ra-toolbar-preview::before,
+:root[data-reader-toolbar-theme][data-reader-bar-texture]:not([data-reader-bar-texture=none]) :is(.bookhead,#speechToolbar,#chapterNav)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:inherit;
+  background:var(--ra-surface) center / cover no-repeat;
+  filter:grayscale(1) brightness(var(--ra-brightness)) contrast(var(--ra-contrast));
+  mix-blend-mode:hard-light;
+  opacity:var(--ra-surface-opacity);
+}
+:root[data-reader-appearance][data-reader-page-texture]:not([data-reader-page-texture=none]) :is(#pageSpread,.ra-preview)::after,
+:root[data-reader-bar-texture]:not([data-reader-bar-texture=none]) .ra-toolbar-preview::after,
+:root[data-reader-toolbar-theme][data-reader-bar-texture]:not([data-reader-bar-texture=none]) :is(.bookhead,#speechToolbar,#chapterNav)::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:inherit;
+  background:url("./reader-textures/grain.webp") center / 900px repeat;
+  filter:grayscale(1);
+  mix-blend-mode:soft-light;
+  opacity:var(--ra-grain-opacity);
+}
