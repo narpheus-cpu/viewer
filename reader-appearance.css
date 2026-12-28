@@ -1,5 +1,4 @@
-#readerAppearance{margin:12px 0;padding:8px;border:1px solid var(--line);border-radius:6px}
-#readerAppearance summary{cursor:pointer;font-weight:bold;padding:4px}
+#readerAppearance{min-width:0}
 .ra-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:6px 0}
 .ra-tabs button{padding:6px 2px;min-width:0;overflow-wrap:anywhere;font-size:12px}
 .ra-tabs [aria-selected=true]{background:var(--ink);color:var(--paper)}
@@ -38,3 +37,37 @@
 :root[data-reader-appearance][data-reader-alternate][data-reader-palette="4"] :is(.page-inner,#sentenceText,.ra-preview) [data-reader-style=double][data-reader-turn4="3"]{color:var(--ra-alternate-d)}
 
 :root[data-reader-appearance] [data-reader-bracket-popup]{--ra-popup-font:var(--ra-paren-font);--ra-popup-size:var(--ra-paren-size);color:var(--ra-paren-ink,var(--ink))}
+
+/* A single scroll area for each settings tab. The book stays laid out behind it. */
+#viewerSettings.viewer-settings-organized.open{
+  position:absolute;
+  inset:0;
+  z-index:60;
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  padding:0;
+  min-height:0;
+  overflow:hidden;
+  border:0;
+}
+.viewer-settings-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex:none;
+  padding:8px 12px 4px;
+}
+.viewer-settings-heading button{min-height:34px;padding:4px 10px}
+#viewerSettings .viewer-settings-tabs{flex:none;margin:4px 12px 8px}
+.viewer-settings-scroll{
+  min-height:0;
+  flex:1;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:4px 12px max(16px,env(safe-area-inset-bottom,0px));
+}
+.viewer-settings-scroll [hidden]{display:none!important}
+.viewer-font-details{margin-top:12px}
+.viewer-font-details summary{cursor:pointer;padding:7px 0}
