@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
+<link rel="stylesheet" href="./reader-appearance.css">
+<script src="./reader-appearance.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#202020">
@@ -352,6 +354,7 @@ async function readerFingerprintFont(record){
 }
 function readerBounded(promise,ms,label){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(label+' 시간이 초과됐습니다. 다시 열어 주세요.')),ms);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
 async function readerWaitForLayout(){
+  await window.readerAppearance?.ready;
   await readerBounded(readerState.fontPromise,12000,'글꼴 준비');
   await readerBounded(chapterImagesReady,12000,'이미지 준비');
   const family=getComputedStyle(pageInnerLeft).fontFamily;
@@ -1055,7 +1058,12 @@ function readerOpenNote(trigger){
   const content=document.getElementById('readerNoteContent'),style=getComputedStyle(pageInnerLeft);
   document.getElementById('readerNoteTitle').textContent=trigger.getAttribute('data-reader-note-title')||'각주';
   content.textContent=trigger.getAttribute('data-reader-note')||'';
+  content.toggleAttribute('data-reader-bracket-popup',!trigger.hasAttribute('data-reader-pronunciation'));
   for(const property of ['fontFamily','fontSize','lineHeight','letterSpacing'])content.style[property]=style[property];
+  if(content.hasAttribute('data-reader-bracket-popup')){
+    content.style.fontFamily='var(--ra-popup-font,'+style.fontFamily+')';
+    content.style.fontSize='var(--ra-popup-size,'+style.fontSize+')';
+  }
   content.scrollTop=0;readerNoteUpdateViewport();readerNoteLayer.hidden=false;
   document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden';viewerOverlay.setAttribute('aria-hidden','true');
   document.getElementById('closeReaderNote').focus({preventScroll:true});
@@ -3369,7 +3377,7 @@ function visiblePageCount(){return getComputedStyle(pageInnerRight.parentElement
 
 function getLayoutSignature(){
   const rect=pageInnerLeft.getBoundingClientRect(),style=getComputedStyle(pageInnerLeft);
-  return JSON.stringify(['layout-v9-title-cues',chapterSignature,readerBreakKey(),rect.width,rect.height,devicePixelRatio,
+  return JSON.stringify(['layout-v10-appearance',window.readerAppearance?.layout(),chapterSignature,readerBreakKey(),rect.width,rect.height,devicePixelRatio,
     viewerSettings.font,viewerSettings.font==='custom'?readerState.fontId:'system',
     style.fontFamily,style.fontSize,style.lineHeight,style.letterSpacing,style.wordBreak,style.overflowWrap,
     viewerSettings.padTop,viewerSettings.padBottom,viewerSettings.padLeft,viewerSettings.padRight,
@@ -4089,6 +4097,7 @@ function getPaginationBlocks(text){
     cachedOriginalBlocks=readerChapterBlocks(text);
     cachedBlockTexts=readerPreparedBlockTexts&&readerPreparedBlockTexts.length===cachedOriginalBlocks.length?readerPreparedBlockTexts:cachedOriginalBlocks.map(htmlToStableText);
     readerPreparedBlockTexts=null;
+    if(window.readerAppearance)cachedOriginalBlocks=window.readerAppearance.decorate(cachedOriginalBlocks,cachedBlockTexts);
     cachedQuoteRoles=readerQuoteRoles(cachedBlockTexts.join('\n'));
     let offset=0;cachedBlockStarts=cachedBlockTexts.map(text=>{const start=offset;offset+=text.length+1;return start;});
     cachedBreakKey='';
