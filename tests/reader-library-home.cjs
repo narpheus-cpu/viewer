@@ -59,6 +59,7 @@ async function epub(coverBytes){
   assert.equal(await page.locator('#readerLibraryHome').evaluate(e=>e.style.getPropertyValue('--lib-bg')),'#e1dfd3');
   await page.locator('#librarySettingsBtn').click();await page.locator('#libraryReset').click();await page.locator('#libraryCloseSettings').click();
   await page.locator('#libraryGridBtn').click();
+  assert.equal(await page.locator('#libraryGridBtn').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(37, 54, 75)');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.locator('#readerLibraryHome').evaluate(e=>getComputedStyle(e).display),'block');
   assert.ok(await page.evaluate(()=>document.querySelector('.library-content').getBoundingClientRect().top>=document.querySelector('.library-header').getBoundingClientRect().bottom));
