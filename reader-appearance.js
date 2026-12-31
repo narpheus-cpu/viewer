@@ -125,12 +125,10 @@
     for(const [key,[,fallback,variable]] of Object.entries(boardColors))put('board-'+variable,color(state[key],fallback));
     for(const [key,value] of Object.entries(style))if(key!=='fontFamily'&&key!=='fontRevision')put('board-'+key.slice(5).replace(/[A-Z]/g,(c,i)=>(i?'-':'')+c.toLowerCase()),value+'px');
     put('board-font',style.fontFamily);
-    // 0% transparency keeps the existing opaque header; 100% shows the board surface.
-    // Change only its background alpha, never the title, buttons or other panel content.
+    // The header is always transparent; the independent paint layer alone fades.
     const transparency=clamp(state.boardHeaderTransparency,0,0,100);
-    const header=color(state.boardHeader,boardColors.boardHeader[1]);
-    const rgb=[1,3,5].map(i=>parseInt(header.slice(i,i+2),16));
-    put('board-header-fill','rgba('+rgb.join(',')+','+((100-transparency)/100)+')');
+    put('board-header-opacity',String((100-transparency)/100));
+    root.toggleAttribute('data-reader-board-header-clear',transparency===100);
     const pattern=state.boardPattern||'none',strength=clamp(state.boardStrength,24,0,100);
     applyTexture('board',pattern,strength,state.boardGrain??0);
     let image='none',size='auto',repeat='no-repeat';
@@ -151,6 +149,9 @@
       const percent=clamp(state.boardHeaderTransparency,0,0,100);
       value.textContent=percent+'%';
       panel.querySelector('[data-ra="boardHeaderTransparency"]').setAttribute('aria-valuetext',percent+'% 투명');
+      const sameColor=color(state.boardHeader,boardColors.boardHeader[1]).toLowerCase()===color(state.boardBackground,boardColors.boardBackground[1]).toLowerCase();
+      const hasTexture=!!(Object.hasOwn(textures,state.boardPattern)&&clamp(state.boardStrength,24,0,100)>0||state.boardPattern==='image'&&files.has('boardImage')&&clamp(state.boardStrength,24,0,100)>0||clamp(state.boardGrain,0,0,100)>0);
+      panel.querySelector('[data-ra-board-transparency-note]').hidden=!(percent>0&&sameColor&&!hasTexture);
     }
     const svg=panel?.querySelector('.ra-board-preview svg');if(!svg)return;
     const w=style.boardCardWidth,fs=style.boardFontSize,edge=style.boardEdgeSize,lh=fs*25/18;
@@ -401,7 +402,7 @@
       '<rect class="rb-card rb-root"/><rect class="rb-card"/><text class="rb-node-text" text-anchor="middle">핵심 개념</text><text class="rb-node-text" text-anchor="middle">관련 개념</text></svg>'+
       '<div class="rb-preview-source"><span>본문 연결</span> <span class="rb-preview-marker">1</span><span class="rb-preview-highlight">원문 강조</span></div></div>'+
       '<div class="ra-fields ra-toolbar-fields"><label>색 조합<select data-ra-board-theme><option value="">직접 설정</option><option value="navy">딥 네이비 · 실버 (기본)</option><option value="paper">오래된 종이</option><option value="chalk">딥그린 칠판</option><option value="retro">뮤트 레트로</option></select></label>'+
-      '<label>판서 상단 배경 투명도<input id="ra-board-header-transparency" data-ra="boardHeaderTransparency" type="range" min="0" max="100" step="1" value="0" aria-label="판서 상단 배경 투명도" title="0% 불투명 · 100% 투명"><output for="ra-board-header-transparency" data-ra-board-header-transparency-value>0%</output><small>0% 불투명 · 100% 투명</small></label>'+
+      '<label>판서 상단 배경 투명도<input id="ra-board-header-transparency" data-ra="boardHeaderTransparency" type="range" min="0" max="100" step="1" value="0" aria-label="판서 상단 배경 투명도" title="0% 불투명 · 100% 투명"><output for="ra-board-header-transparency" data-ra-board-header-transparency-value>0%</output><small>0% 불투명 · 100% 투명</small><small data-ra-board-transparency-note hidden>상단과 판서 바탕색이 같아 투명도 차이가 보이지 않습니다.</small></label>'+
       select('boardPattern','배경 질감',patternOptions)+field('boardStrength','무늬·이미지 진하기','range','24','min="0" max="100"')+
       field('boardGrain','필름그레인','range','0','min="0" max="100"')+
       select('boardImageMode','이미지 배치',{cover:'채우기',tile:'반복'})+field('boardTile','반복 크기 (px)','number','120','min="40" max="600"')+

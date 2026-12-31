@@ -1,11 +1,11 @@
 /* App files only. User books remain in the reader's existing local database. */
-const CACHE = 'ebook-reader-app-mobile-32';
+const CACHE = 'ebook-reader-app-mobile-33';
 const CORE = [
   './manifest.webmanifest', './reader-app.webmanifest', './reader-pwa.css?v=1', './reader-pwa.js?v=4',
   './icons/reader.svg', './icons/reader-192.png', './icons/reader-512.png', './icons/reader-maskable-512.png',
   './sounds/standalone-title.mp3', './sounds/bracket-title.mp3', './sounds/quote-revised.mp3', './sounds/summary.mp3',
-  './reader-solboard.css?v=4', './reader-solboard-core.js?v=2', './reader-solboard.js?v=2',
-  './', './index.html', './reader-appearance.js?v=5', './reader-appearance.css?v=3', './reader-speech.js?v=22', './reader-speech.css?v=9',
+  './reader-solboard.css?v=5', './reader-solboard-core.js?v=2', './reader-solboard.js?v=2',
+  './', './index.html', './reader-appearance.js?v=6', './reader-appearance.css?v=3', './reader-speech.js?v=22', './reader-speech.css?v=9',
   './reader-textures/concrete.webp', './reader-textures/plaster.webp', './reader-textures/patina.webp', './reader-textures/grain.webp',
   './reader-insights.css?v=9', './reader-insights-data.js?v=15',
   './reader-insights.js?v=15', './reader-insights-nav.js?v=11',

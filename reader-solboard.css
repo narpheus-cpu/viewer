@@ -73,7 +73,18 @@
  font-size:var(--ra-board-header-size,12px);
 }
 #readerBoardPanel button[aria-pressed=true],.rb-preview-button.rb-preview-active{background:var(--ra-board-button-active,#c6d5e3);color:var(--ra-board-button-active-ink,#182838)}
-.rb-head,.rb-preview-header{background:var(--ra-board-header-fill,var(--ra-board-header,#172635));border-bottom-color:var(--ra-board-border,#526779)}
+/* The header itself never paints a background. Its isolated, non-interactive paint
+   layer covers the header only, while the entire panel remains the shared backdrop. */
+:is(#readerBoardPanel .rb-head,.ra-board-preview .rb-preview-header){
+ position:relative;isolation:isolate;background:transparent!important;border-bottom-color:var(--ra-board-border,#526779)
+}
+:is(#readerBoardPanel .rb-head,.ra-board-preview .rb-preview-header)::before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background-color:var(--ra-board-header,#172635);opacity:var(--ra-board-header-opacity,1)
+}
+:root[data-reader-board-header-clear] :is(#readerBoardPanel .rb-head,.ra-board-preview .rb-preview-header)::before{display:none}
+:is(#readerBoardPanel .rb-head,.ra-board-preview .rb-preview-header)>*{position:relative;z-index:1}
+[data-ra-board-transparency-note]{flex-basis:100%}
 #readerBoardKind,#readerBoardEmpty,#readerBoardDetail{color:var(--ra-board-ink,#e6edf4)}
 #readerBoardDetail{border-top-color:var(--ra-board-border,#526779)}
 #readerBoardTitle,.rb-preview-header strong{font-size:var(--ra-board-title-size,17px)}
