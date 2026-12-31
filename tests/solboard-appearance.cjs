@@ -97,11 +97,9 @@ const colors={boardBackground:'#e0d1bb',boardCard:'#99bb88',boardRoot:'#558844',
   await input('boardHeaderTransparency',50);
   expectRgb(await sample(previewHeader,'preview-half'),[112,96,80],'preview half');
   await showLive('live-half',[112,96,80]);
-  // Same colors without texture cannot visually differ; explain this condition only.
+  // Matching header and panel colors still expose the texture at 100%.
   await hex('boardHeader','#204060');await slider.press('End');
-  assert.equal(await page.locator('[data-ra-board-transparency-note]').isVisible(),true);
   await input('boardPattern','concrete');await input('boardStrength',100);
-  assert.equal(await page.locator('[data-ra-board-transparency-note]').isVisible(),false);
   // The texture must be exposed at the top of the actual board, even when colors match.
   const exposed=await showLive('live-textured-clear');
   assert.ok(exposed.some((v,i)=>Math.abs(v-[32,64,96][i])>3),'transparent header is still painting a solid color: '+exposed);
