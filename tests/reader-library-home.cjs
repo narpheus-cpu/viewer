@@ -88,7 +88,7 @@ async function epub(coverBytes){
   // Unequal title lengths, author presence and board badges must not displace the gauge.
   await page.evaluate(async id=>{await new Promise((resolve,reject)=>{const r=indexedDB.open('ebookViewerSOLBoardV1',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('boards','readwrite');tx.objectStore('boards').put({id,data:{boards:[]},enabled:false});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};r.onerror=()=>reject(r.error);});await readerLibrary.refresh();},epubId);
   const y=await page.locator('#libraryShelf .library-book .library-progress-track').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
-  assert.ok(Math.abs(y[0]-y[1])<1,'same-row progress alignment: '+y);
+  assert.ok(Math.abs(y[0]-y[1])<0.5,'same-row progress alignment: '+y);
   await page.locator('#libraryListBtn').click();await epubCard.locator('.library-book-edit').click();
   await page.locator('#libraryEditTitle').fill('새 EPUB 제목');
   await page.locator('#libraryEditAuthor').fill('새 저자명');

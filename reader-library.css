@@ -73,8 +73,10 @@
 .library-book-info{display:flex;flex-direction:column;gap:4px;min-width:0}
 .library-books:not(.is-list) .library-book-name{height:2.8em;flex-shrink:0}
 .library-books:not(.is-list) .library-book-author{height:1.4em;flex-shrink:0}
-.library-book-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;color:var(--lib-muted);white-space:nowrap;min-height:20px}
+.library-book-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;color:var(--lib-muted);white-space:nowrap;height:24px;min-height:24px;max-height:24px;line-height:1.2}
 .library-book .library-progress-track{height:4px}
+.library-book-meta .library-board{line-height:1.2}
+.library-books:not(.is-list) .library-cover{min-height:0}
 .library-book-actions{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
 .library-home .library-book-actions button{flex:0 1 auto;min-height:32px;padding:5px 9px;border:0;border-radius:4px;background:transparent;font-size:12px;font-weight:600;color:var(--lib-muted);white-space:nowrap}
 .library-home .library-book-actions button:hover:not(:disabled){background:color-mix(in srgb,var(--lib-paper) 75%,var(--lib-line));color:var(--lib-ink)}
