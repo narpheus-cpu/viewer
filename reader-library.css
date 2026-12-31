@@ -147,3 +147,9 @@
 @media(max-width:480px){.library-books.is-list .library-book{flex-direction:column;align-items:stretch;gap:0}.library-books.is-list .library-book-actions{justify-content:flex-end}.library-books.is-list .library-book-progress{width:25%}}
 @media(max-width:360px){.library-nav{width:100%;justify-content:flex-start}.library-books{grid-template-columns:repeat(2,minmax(0,1fr))}.library-resume-card{gap:12px}.library-resume-card .library-cover{width:80px;flex-basis:80px}.library-resume-card .library-cover-title{-webkit-line-clamp:3}}
 @media(prefers-reduced-motion:reduce){.library-book .library-cover{transition:none}}
+
+/* File-specific encoding override; visible only while a TXT source is staged. */
+.reader-encoding-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:7px 0 2px;color:var(--lib-muted);font-size:12px}
+.reader-encoding-tools label{margin:0;flex-shrink:0}
+.reader-encoding-tools select{font:inherit;color:var(--lib-ink);background:var(--lib-paper);border:1px solid var(--lib-line);border-radius:5px;padding:5px 8px;max-width:100%}
+.reader-encoding-tools output{font-size:11px;overflow-wrap:anywhere}
