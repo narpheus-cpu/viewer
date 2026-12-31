@@ -1,0 +1,49 @@
+/* Reader keeps its own theme and page model; SOLBoard is a separate panel. */
+#readerBoardPanel[hidden],#readerBoardDivider[hidden],#readerBoardMobileBack[hidden]{display:none!important}
+#readerBoardPanel{min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;position:relative;z-index:4;background:#172635;color:#e6edf4;font-family:Arial,"Malgun Gothic",sans-serif;cursor:default;touch-action:none;border:0}
+#readerBoardPanel button,#readerBoardPanel select{background:#263a4c;color:#edf3f9;border:1px solid #526779;border-radius:5px;padding:6px 8px;font-size:12px;min-width:0;cursor:pointer}
+#readerBoardPanel button:disabled{opacity:.42;cursor:default}
+#readerBoardPanel button[aria-pressed=true]{background:#c6d5e3;color:#182838}
+.rb-head{padding:10px 12px 8px;border-bottom:1px solid #405466;display:grid;gap:7px}
+.rb-head-row,.rb-tools{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#readerBoardSelect{flex:1;width:0;min-width:90px}
+#readerBoardKind{font-size:11px;color:#b5c7d8}
+#readerBoardTitle{font-size:17px;margin:0;line-height:1.4;overflow-wrap:anywhere}
+#readerBoardGraph{flex:1;width:100%;min-height:0;display:block;touch-action:none;cursor:grab}
+#readerBoardGraph:active{cursor:grabbing}
+#readerBoardGraph g[data-node]{cursor:pointer;outline:none}
+#readerBoardGraph g[data-node]:focus rect,#readerBoardGraph g[data-node].rb-focused rect{stroke:#f3ce74;stroke-width:3}
+#readerBoardGraph .rb-dim{opacity:.22}
+#readerBoardDetail{padding:8px 12px;color:#d1deea;border-top:1px solid #405466;max-height:25%;overflow:auto;line-height:1.45;font-size:13px;white-space:pre-wrap;touch-action:pan-y}
+#readerBoardDetail:empty{display:none}
+#readerBoardEmpty{padding:18px;margin:auto;text-align:center;color:#c4d3e1;font-size:14px}
+#readerBoardDivider{background:#7f92a2;position:relative;cursor:col-resize;z-index:5;touch-action:none}
+#readerBoardDivider:focus-visible{outline:2px solid #97c9ff}
+#readerBoardDivider::after{content:"";position:absolute;inset:0 -4px}
+#pageSpread.rb-open{position:relative}
+@media(min-width:1024px){
+ #pageSpread.rb-open{grid-template-columns:minmax(0,var(--rb-width,56%)) 5px minmax(0,1fr);column-gap:0}
+ #pageSpread.rb-open>.page-right{display:none}
+ #pageSpread.rb-open>#readerBoardDivider{grid-column:2;grid-row:1}
+ #pageSpread.rb-open>#readerBoardPanel{grid-column:3;grid-row:1}
+ #pageSpread.rb-open>#sentenceReading{right:calc(100% - var(--rb-width,56%))}
+}
+@media(max-width:1023px){
+ #readerBoardDivider{display:none!important}
+ #readerBoardPanel{position:absolute;inset:0;z-index:9}
+ #readerBoardPanel .rb-head{padding:9px}
+}
+#readerBoardToggle[aria-pressed=true]{outline:2px solid #7695b2;outline-offset:-2px}
+#readerBoardDialog{width:min(520px,calc(100vw - 24px));max-height:85vh;overflow:auto;border:1px solid #8998a8;border-radius:10px;padding:16px 18px;background:var(--paper,#fff);color:var(--ink,#232323);font:14px/1.5 Arial,"Malgun Gothic",sans-serif}
+#readerBoardDialog::backdrop{background:rgba(15,24,34,.52)}
+#readerBoardDialog h2{font-size:18px;margin:0 0 8px}
+#readerBoardDialog .rb-tools{margin:10px 0}
+#readerBoardDialog textarea{width:100%;min-height:160px;resize:vertical;box-sizing:border-box;background:var(--paper,#fff);color:var(--ink,#232323)}
+#readerBoardMessage{min-height:1.5em;white-space:pre-wrap;overflow-wrap:anywhere}
+#readerBoardMessage.rb-error{color:#c43c36}
+.rb-ref{display:inline!important;position:relative!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;line-height:0!important;font-size:0!important;vertical-align:baseline;overflow:visible!important}
+.rb-ref::after{content:attr(data-number);position:absolute;left:0;bottom:.1rem;font:600 10px/1.3 Arial,sans-serif;min-width:14px;text-align:center;color:#f1f6fc;background:#365e81;border-radius:3px;padding:0 2px;z-index:2;cursor:pointer}
+.rb-ref.rb-current::after{background:#9c5a28}
+.rb-source-focus{background:#cae3f0!important;color:#223b4d!important}
+#readerBoardGraph[hidden],#readerBoardEmpty[hidden]{display:none!important}
+::highlight(solboard-source){background:#b8d9ed;color:#132b40}

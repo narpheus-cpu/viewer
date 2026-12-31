@@ -1,0 +1,22 @@
+name: SOLBoard web integration
+on:
+  push:
+    branches: ['feature/solboard-integration']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/solboard-core.cjs
+      - run: node tests/solboard-integration.cjs
+      - run: node tests/reader.cjs
+      - run: node tests/web-chapter-spread.cjs
