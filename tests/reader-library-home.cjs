@@ -130,6 +130,7 @@ async function epub(coverBytes){
   assert.equal(await page.evaluate(()=>[...document.fonts].some(f=>f.family==='SOLBoardLibraryCover')),false);
   await page.locator('#libraryCloseSettings').click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.ok(await page.locator('#libraryResumeBody .library-cover-title').evaluate(e=>{const r=e.getBoundingClientRect(),parent=e.parentElement.getBoundingClientRect();return r.bottom<=parent.bottom-4;}),'long resume cover title must stay within the cover');
   await page.screenshot({path:`test-results/library-tools-${width}.png`,fullPage:true});
   page.once('dialog',d=>d.dismiss());await epubCard.locator('.library-book-delete').click();assert.equal(await epubCard.count(),1);
   await page.locator('#libraryListBtn').click();
