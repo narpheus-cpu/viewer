@@ -1,7 +1,7 @@
 name: SOLBoard web integration
 on:
   push:
-    branches: ['feature/solboard-integration', 'feature/solboard-appearance']
+    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors']
   workflow_dispatch:
 permissions:
   contents: read

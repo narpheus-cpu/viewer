@@ -57,6 +57,15 @@ function validateSubchapterCoverage(boards,chapters,regions){
   }
  }
 }
+// Only repair quotation-mark differences at the declared chapter index.
+ // Never infer another index from a similar title, or accept ambiguous titles.
+function titleWithoutQuotes(title){return title.normalize('NFC').replace(/['"‘’“”]/gu,'').replace(/\s+/gu,' ').trim()}
+function matchesChapterTitle(title,c,chapters){
+ if(typeof title!=='string'||!c)return false;
+ if(title===c.title)return true;
+ const a=titleWithoutQuotes(title),b=titleWithoutQuotes(c.title);
+ return !!a&&a===b&&chapters.filter(ch=>titleWithoutQuotes(ch.title)===a).length===1;
+}
 function validate(d,t,legacy=false){
  if(![1,2,3].includes(d?.version)||!Array.isArray(d.boards))throw Error('JSON 규격 오류');
  let v3=d.version===3||(legacy&&d.boards.some(b=>b?.kind==='subchapterSummary')),seen=new Set(),missing=[],chapterLocations=null,regions=null;
@@ -67,14 +76,14 @@ function validate(d,t,legacy=false){
   if(b.kind==='chapterSummary'){
    if(d.version===1&&!legacy)throw Error('챕터 종합 판서는 JSON version 2 이상 필요');
    chapterLocations??=chapterSummaryLocations(t);let c=chapterLocations[b.chapterIndex-1];
-   if(!Number.isInteger(b.chapterIndex)||!c||typeof b.chapter!=='string'||b.chapter!==c.title||!c.anchor)throw Error('챕터 종합 판서 위치 오류: '+(b.chapter??b.chapterIndex));
+   if(!Number.isInteger(b.chapterIndex)||!c||!matchesChapterTitle(b.chapter,c,chapterLocations)||!c.anchor)throw Error('챕터 종합 판서 위치 오류: '+(b.chapter??b.chapterIndex));
    if((b.anchor!=null&&b.anchor!==c.anchor)||(b.start!=null&&b.start!==c.anchorStart))throw Error('챕터 마지막 문장 불일치: '+b.chapter);
-   b.anchor=c.anchor;b.start=c.anchorStart
+   b.chapter=c.title;b.anchor=c.anchor;b.start=c.anchorStart
   }else if(b.kind==='subchapterSummary'){
    if(!v3)throw Error('소챕터 판서는 JSON version 3 필요');
    let c=regions[b.chapterIndex];
-   if(!Number.isInteger(b.chapterIndex)||!c||c.contentStart>=c.end||b.chapter!==c.title||!Number.isInteger(b.subchapterIndex)||b.subchapterIndex<1||!['explicit','inferred'].includes(b.subchapterType))throw Error('소챕터 정보 오류: '+b.title);
-   resolveSubchapterAnchor(t,b,c)
+   if(!Number.isInteger(b.chapterIndex)||!c||c.contentStart>=c.end||!matchesChapterTitle(b.chapter,c,regions)||!Number.isInteger(b.subchapterIndex)||b.subchapterIndex<1||!['explicit','inferred'].includes(b.subchapterType))throw Error('소챕터 정보 오류: '+b.title);
+   b.chapter=c.title;resolveSubchapterAnchor(t,b,c)
   }else{
    if(typeof b.anchor!=='string'||!b.anchor||(!legacy&&!b.anchor.trim()))throw Error('판서 위치 또는 제목/구조 오류');
    if(b.start==null)missing.push(b.anchor)
@@ -137,7 +146,7 @@ function layeredLayout(b,plan,cw,maxH){
 const PROMPT=`첨부 TXT 원문을 SOLBoard 판서용 JSON(version 3)으로 변환하라. 원문을 수정하지 말고, 아래의 두 종류 판서를 모두 생성하라.
 
 [1. 정규 챕터 식별 및 분석]
-- 단독행 각괄호 [제목]은 SOLBoard의 정규 챕터 제목이다. chapterIndex는 원문에 등장한 모든 정규 챕터 제목을 1부터 순서대로 세며, 본문이 없는 챕터도 번호에 포함한다. chapter에는 각괄호 내부의 실제 제목을 그대로 복사한다.
+- 단독행 각괄호 [제목]은 SOLBoard의 정규 챕터 제목이다. chapterIndex는 원문에 등장한 모든 정규 챕터 제목을 1부터 순서대로 세며, 본문이 없는 챕터도 번호에 포함한다. chapter에는 각괄호 내부의 실제 제목을 그대로 복사한다. 원문 제목의 오탈자, 따옴표 누락 및 공백을 임의로 교정하지 않는다.
 - 먼저 정규 챕터 전체를 읽고 저자의 주제, 논증 전개, 개념 및 관계를 파악한 뒤 소챕터 구획을 확정한다. 판서할 만한 문장만 임의로 선별하는 방식은 금지한다.
 
 [2. 소챕터별 판서(kind: "subchapterSummary") — 각 소챕터의 첫부분]

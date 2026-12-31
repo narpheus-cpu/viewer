@@ -27,3 +27,19 @@ assert.throws(()=>C.mapBoards(validated,raw,'다른 본문',plain),/챕터 제�
 const plan=C.viewPlan({...graph,edges:[...graph.edges,{from:'b',to:'a',label:'순환'}]});assert.equal(plan.components.length,1);
 const layout=C.layeredLayout(graph,C.viewPlan(graph),210,80);assert.ok(layout.map.get('a').y<layout.map.get('b').y);
 console.log('SOLBoard core: V1/V2/V3, CRLF, scoped anchors, Markdown, chapter ending, validation and graph layout passed');
+// A generated title can contain a corrected quotation mark while the book contains an OCR typo.
+// The declared index must still be correct and uniquely identify the same chapter.
+const quoteRaw='[(1. 무엇의 이름’인가?)]\n\n정확한 첫 문장이다. 마지막 문장이다.\n\n[(2. 다른 내용)]\n\n다른 문장이다.';
+const corrected='(1. 무엇의 ‘이름’인가?)',actual='(1. 무엇의 이름’인가?)';
+const v2quotes={version:2,boards:[sum(1,corrected),sum(2,'(2. 다른 내용)')]};
+const q2=C.validateImported(v2quotes,quoteRaw);
+assert.equal(q2[0].chapter,actual);assert.equal(q2[0].anchor,'마지막 문장이다.');
+assert.equal(v2quotes.boards[0].chapter,corrected);
+assert.equal(C.mapBoards(q2,quoteRaw,plain(quoteRaw),plain)[0].mark,plain(quoteRaw).indexOf('마지막 문장이다.')+'마지막 문장이다.'.length);
+const v3quotes={version:3,boards:[sub(1,corrected,1,'정확한 첫 문장이다.'),sum(1,corrected),sub(2,'(2. 다른 내용)',1,'다른 문장이다.'),sum(2,'(2. 다른 내용)')]};
+assert.equal(C.validateImported(v3quotes,quoteRaw).length,4);
+assert.throws(()=>C.validateImported({version:2,boards:[sum(2,corrected)]},quoteRaw),/챕터 종합 판서 위치 오류/);
+assert.throws(()=>C.validateImported({version:2,boards:[sum(1,'(1. 무엇의 다른 이름인가?)')]},quoteRaw),/챕터 종합 판서 위치 오류/);
+assert.throws(()=>C.validateImported({version:2,boards:[sum(1,corrected)]},quoteRaw+'\n\n['+corrected+']\n\n다른 챕터 본문.'),/챕터 종합 판서 위치 오류/);
+assert.throws(()=>C.validateImported({...v3quotes,boards:v3quotes.boards.map((b,i)=>i===0?{...b,anchor:'다른 문장이다.'}:b)},quoteRaw),/소챕터 시작 앵커/);
+console.log('Quote-only mismatch recovery: V2/V3, exact chapter index, no ambiguous titles, original data unchanged');
