@@ -15,7 +15,7 @@ assert.equal(C.validate({version:1,boards:[{title:'이전 규격',anchor:'첫 �
 const root=path.resolve(__dirname,'..');
 const types={'.js':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox']});try{
- for(const width of [1280,390]){
+ for(const width of [1280,390,320]){
   const ctx=await browser.newContext({viewport:{width,height:840},serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.route('https://reader.test/**',async route=>{const p=new URL(route.request().url()).pathname,f=path.join(root,p==='/'?'index.html':p.slice(1));await route.fulfill(fs.existsSync(f)&&fs.statSync(f).isFile()?{contentType:types[path.extname(f)]||'application/octet-stream',body:fs.readFileSync(f)}:{status:404,body:'missing'});});
   await page.goto('https://reader.test/');await page.evaluate(()=>readerReady);
@@ -28,6 +28,7 @@ const types={'.js':'application/javascript','.css':'text/css','.html':'text/html
   assert.equal(await page.locator('#readerBoardPanel').isVisible(),true);assert.equal(await page.evaluate(()=>visiblePageCount()),1);
   assert.equal(await page.evaluate(()=>readerBoard.state.mapped.items[0].position),await page.evaluate(()=>readerCanonical().indexOf('출발점')));
   assert.equal(await page.locator('#readerBoardGraph').isVisible(),true);
+  fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results','solboard-'+width+'.png')});
   assert.ok(await page.locator('#readerBoardGraph [data-node]').count()===3);
   assert.ok(await page.locator('#readerBoardGraph [data-from]').count()===2);
   assert.equal(await page.evaluate(()=>readerBoard.state.mapped.items[2].mark),await page.evaluate(()=>readerCanonical().indexOf('첫 챕터의 마지막 문장이다.')+'첫 챕터의 마지막 문장이다.'.length));
@@ -39,7 +40,11 @@ const types={'.js':'application/javascript','.css':'text/css','.html':'text/html
   await page.waitForFunction(()=>!restoreInProgress&&readerAnchor()===readerBoard.state.mapped.items[2].trigger);
   assert.match(await page.locator('#pageInnerLeft').textContent(),/첫 챕터의 마지막 문장이다/);
   assert.ok(await page.locator('.rb-ref').count()>0);
-  if(width<1024)await page.locator('#readerBoardToggle').click();
+  if(width<1024){
+   const ref=page.locator('.rb-ref').last();const badge=await ref.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x+5,y:r.y-6};});await page.mouse.click(badge.x,badge.y);
+   await page.waitForFunction(()=>readerBoard.state.enabled);
+   assert.equal(await page.locator('#readerBoardPanel').isVisible(),true);
+  }
   // JSON replacement failure does not erase prior board data.
   await page.locator('#readerBoardManage').click();
   await page.locator('#readerBoardFile').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"version":3,"boards":[]}')});

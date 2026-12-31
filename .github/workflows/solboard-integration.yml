@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -18,5 +20,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/solboard-core.cjs
       - run: node tests/solboard-integration.cjs
-      - run: node tests/reader.cjs
+      - name: Compare existing reader regressions against unchanged baseline
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/reader-baseline" be1f231719a47ee1c8da1832dd2c96f7df5f3625
+          node tests/solboard-reader-regression.cjs "$RUNNER_TEMP/reader-baseline/index.html"
       - run: node tests/web-chapter-spread.cjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solboard-preview-screenshots
+          path: test-results/solboard-*.png
+          if-no-files-found: ignore
