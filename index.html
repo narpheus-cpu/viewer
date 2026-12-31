@@ -4,7 +4,8 @@
 <link rel="stylesheet" href="./reader-appearance.css?v=3">
 <script src="./reader-appearance.js?v=7"></script>
 <link rel="stylesheet" href="./reader-solboard.css?v=6">
-<link rel="stylesheet" href="./reader-library.css?v=2">
+<link rel="stylesheet" href="./reader-library.css?v=3">
+<script src="./reader-text-decoder.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#202020">
@@ -773,8 +774,8 @@ async function readerTimelineRead(index,meta=readerTimelineMeta){
 async function readerTimelineImport(files){
  if(!files?.length)return;readerTimelineStatus('연표를 연도별로 등록하는 중…');const entries=[];let total=0;
  for(const file of files){if(file.size>50*1024*1024)throw Error('연표 파일이 너무 큽니다. 50MB 이하 파일로 나눠 주세요.');
-  const texts=[];if(/\.zip$/i.test(file.name)){const zip=await JSZip.loadAsync(await file.arrayBuffer());const items=Object.values(zip.files).filter(e=>!e.dir&&/\.txt$/i.test(e.name));if(items.length>500)throw Error('한 번에 TXT 500개까지 등록할 수 있습니다.');for(const e of items){if(Number(e._data?.uncompressedSize)>16*1024*1024)throw Error('TXT 한 파일의 분량이 너무 큽니다.');const text=await e.async('string');total+=text.length;if(total>16000000)throw Error('연표의 압축 해제 분량이 너무 큽니다.');texts.push({name:e.name,text});}}
-  else if(/\.txt$/i.test(file.name)){const text=await file.text();total+=text.length;texts.push({name:file.name,text});}else throw Error('TXT 또는 ZIP 파일을 선택해 주세요.');
+  const texts=[];if(/\.zip$/i.test(file.name)){const zip=await JSZip.loadAsync(await file.arrayBuffer());const items=Object.values(zip.files).filter(e=>!e.dir&&/\.txt$/i.test(e.name));if(items.length>500)throw Error('한 번에 TXT 500개까지 등록할 수 있습니다.');for(const e of items){if(Number(e._data?.uncompressedSize)>16*1024*1024)throw Error('TXT 한 파일의 분량이 너무 큽니다.');const text=ReaderTextDecoder.decode(await e.async('uint8array')).text;total+=text.length;if(total>16000000)throw Error('연표의 압축 해제 분량이 너무 큽니다.');texts.push({name:e.name,text});}}
+  else if(/\.txt$/i.test(file.name)){const text=ReaderTextDecoder.decode(await file.arrayBuffer()).text;total+=text.length;texts.push({name:file.name,text});}else throw Error('TXT 또는 ZIP 파일을 선택해 주세요.');
   for(const t of texts){if(total>16000000)throw Error('연표 분량이 너무 큽니다.');entries.push(...ReaderTimeline.parseText(t.text,t.name));await new Promise(r=>setTimeout(r,0));}
  }
  const records=ReaderTimeline.merge(entries);if(!records.length)throw Error('연도 제목을 찾지 못했습니다. 각 연도는 별도 줄에 써 주세요.');
@@ -2327,6 +2328,7 @@ function epubEntry(zip,name){
   try{return zip.file(decodeURIComponent(name));}catch{return null;}
 }
 function epubElements(root,name){return [...root.getElementsByTagNameNS('*',name)];}
+async function epubText(entry){return ReaderTextDecoder.decode(await entry.async('uint8array'),{markup:true}).text;}
 function epubXML(text,label){
   const doc=new DOMParser().parseFromString(text,'application/xml');
   if(doc.getElementsByTagName('parsererror').length)throw new Error(`${label} 내용을 읽을 수 없습니다.`);
@@ -2337,11 +2339,11 @@ async function importEpub(file){
   const zip=await JSZip.loadAsync(await file.arrayBuffer());
   const container=epubEntry(zip,'META-INF/container.xml');
   if(!container)throw new Error('EPUB 형식이 아닙니다: container.xml이 없습니다.');
-  const root=epubElements(epubXML(await container.async('string'),'EPUB'),'rootfile')[0];
+  const root=epubElements(epubXML(await epubText(container),'EPUB'),'rootfile')[0];
   const packagePath=root?.getAttribute('full-path');
   const packageEntry=packagePath&&epubEntry(zip,packagePath);
   if(!packageEntry)throw new Error('EPUB의 책 정보 파일을 찾을 수 없습니다.');
-  const opf=epubXML(await packageEntry.async('string'),'책 정보');
+  const opf=epubXML(await epubText(packageEntry),'책 정보');
   const items=epubElements(opf,'manifest')[0];
   const manifest=new Map(epubElements(items,'item').map(item=>[item.getAttribute('id'),{
     path:epubPath(packagePath,item.getAttribute('href')),type:item.getAttribute('media-type')||'',
@@ -2359,7 +2361,7 @@ async function importEpub(file){
   };
   const nav=[...manifest.values()].find(item=>item.properties.includes('nav'));
   if(nav&&epubEntry(zip,nav.path)){
-    const doc=new DOMParser().parseFromString(await epubEntry(zip,nav.path).async('string'),'text/html');
+    const doc=new DOMParser().parseFromString(await epubText(epubEntry(zip,nav.path)),'text/html');
     const lists=[...doc.querySelectorAll('nav')];
     const tocNav=lists.find(n=>/\btoc\b/.test(n.getAttribute('epub:type')||n.getAttribute('type')||''))||lists[0];
     for(const a of tocNav?.querySelectorAll('a[href]')||[])addToc(nav.path,a.getAttribute('href'),a.textContent||'');
@@ -2367,7 +2369,7 @@ async function importEpub(file){
   if(!toc.length){
     const ncx=manifest.get(spine.getAttribute('toc'))||[...manifest.values()].find(item=>item.type==='application/x-dtbncx+xml');
     if(ncx&&epubEntry(zip,ncx.path)){
-      const doc=epubXML(await epubEntry(zip,ncx.path).async('string'),'목차');
+      const doc=epubXML(await epubText(epubEntry(zip,ncx.path)),'목차');
       for(const point of epubElements(doc,'navPoint')){
         const content=[...point.children].find(x=>x.localName==='content');
         const label=[...point.children].find(x=>x.localName==='navLabel');
@@ -2400,7 +2402,7 @@ async function importEpub(file){
     if(!item||!/html|svg\+xml/.test(item.type))throw new Error('EPUB에 지원하지 않는 본문 형식이 있습니다.');
     const entry=epubEntry(zip,item.path);
     if(!entry)throw new Error(`EPUB 본문 파일이 없습니다: ${item.path}`);
-    const source=await entry.async('string');inflated+=source.length*2;
+    const source=await epubText(entry);inflated+=source.length*2;
     if(inflated>250*1024*1024)throw new Error('EPUB의 압축 해제 용량이 너무 큽니다.');
     const doc=new DOMParser().parseFromString(source,'text/html');
     const labels=toc.filter(t=>t.path===item.path||decodeSafe(t.path)===decodeSafe(item.path));
@@ -2475,10 +2477,23 @@ async function readerLibraryThumbnail(bytes,type){
 }
 function decodeSafe(value){try{return decodeURIComponent(value);}catch{return value;}}
 
-async function loadReaderFile(file){
+function clearReaderTxtEncoding(){
+  readerTxtSource=null;
+  $('#readerTextEncodingTools').hidden=true;
+  $('#readerTextEncoding').value='auto';
+  $('#readerTextEncodingDetected').textContent='';
+}
+async function loadReaderFile(file,encoding='auto'){
   const epub=/\.epub$/i.test(file.name);
   if(!epub&&!/\.txt$/i.test(file.name))throw new Error('TXT 또는 EPUB 파일을 선택해 주세요.');
-  const imported=epub?await importEpub(file):{text:(await file.text()).replace(/^\uFEFF/,''),chapters:[]};
+  if(epub)clearReaderTxtEncoding();
+  else{
+    if(readerTxtSource!==file){readerTxtSource=file;$('#readerTextEncoding').value='auto';}
+    $('#readerTextEncodingTools').hidden=false;
+    $('#readerTextEncodingDetected').textContent='판별 중…';
+  }
+  let decoded=null;
+  const imported=epub?await importEpub(file):{text:(decoded=ReaderTextDecoder.decode(await file.arrayBuffer(),{encoding})).text,chapters:[]};
   let text=imported.text;
   if(!epub){
     const unpacked=window.ReaderInsightsData.parse(text);
@@ -2504,7 +2519,8 @@ async function loadReaderFile(file){
   inputFileName=file.name;userEditedAfterRestore=true;updateInputCharacterCount();
   flushReadingSessionSave(false);
   const count=epub?imported.chapters.length:detectTextChapters(text).length;
-  setStatus(`불러옴: ${file.name}${count?` · ${count}개 챕터`:''}`);
+  if(decoded)$('#readerTextEncodingDetected').textContent=(decoded.automatic?'자동 감지: ':'직접 선택: ')+decoded.label;
+  setStatus(`불러옴: ${file.name}${count?` · ${count}개 챕터`:''}${decoded?.warning?' · '+decoded.warning:''}`,!!decoded?.warning);
 }
 
 </script>
@@ -2797,6 +2813,10 @@ function setupReaderTools(){
       <div class="library-section-head"><h2 id="libraryComposeTitle">텍스트 입력</h2><button id="libraryCloseCompose" type="button">닫기</button></div>
       <label for="inputText">본문 <span id="inputCharCount" class="character-count" title="공백·탭·줄바꿈 제외">0자</span></label>
       <textarea id="inputText" placeholder="읽을 텍스트를 입력하거나 붙여넣으세요."></textarea>
+    <div class="reader-encoding-tools" id="readerTextEncodingTools" hidden>
+      <label for="readerTextEncoding">인코딩</label><select id="readerTextEncoding"><option value="auto">자동 감지</option><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option><option value="utf-32le">UTF-32 LE</option><option value="utf-32be">UTF-32 BE</option><option value="windows-1252">Windows-1252</option><option value="shift_jis">Shift_JIS</option><option value="euc-jp">EUC-JP</option><option value="gb18030">GB18030 / GBK</option><option value="big5">Big5</option></select>
+      <output id="readerTextEncodingDetected" aria-live="polite"></output>
+    </div>
       <div class="library-compose-actions">
         <div class="break-options" role="group" aria-label="본문 개행 옵션 (복수 선택 가능)">
           <button type="button" data-break-option="breakSentence" aria-pressed="false">문장 단위</button>
@@ -3103,6 +3123,7 @@ const RECENT_META_STORE='meta';
 const RECENT_LIMIT=20;
 let inputFileName='';
 let inputBookInfo=null;
+let readerTxtSource=null;
 let activeRecentId='';
 let activeRecentMeta=null;
 let recentSaveTimer=0;
@@ -3602,7 +3623,7 @@ function saveReadingSession(isOpen=viewerOverlay.classList.contains('active')){
 }
 
 inputText.addEventListener('input',()=>{
-  inputFileName='';inputBookChapters=[];inputBookInfo=null;
+  inputFileName='';inputBookChapters=[];inputBookInfo=null;clearReaderTxtEncoding();
   updateInputCharacterCount();
   userEditedAfterRestore=true;
   scheduleReadingSessionSave(false,180);
@@ -4517,11 +4538,19 @@ $('#chooseTxtBtn').onclick=()=>txtFileInput.click();
 txtFileInput.addEventListener('change',async()=>{
   const file=txtFileInput.files?.[0];if(!file)return;
   window.readerLibrary?.showCompose('책 추가');
-  const button=$('#chooseTxtBtn');button.disabled=true;openViewerBtn.disabled=true;
+  const button=$('#chooseTxtBtn'),selector=$('#readerTextEncoding');button.disabled=true;openViewerBtn.disabled=true;selector.disabled=true;
   setStatus('파일을 읽는 중…');
   try{await readerReady;await loadReaderFile(file);}
-  catch(error){setStatus(error.message||'파일을 읽지 못했습니다.',true);}
-  finally{txtFileInput.value='';button.disabled=false;openViewerBtn.disabled=false;}
+  catch(error){if(readerTxtSource===file)$('#readerTextEncodingDetected').textContent='자동 감지 실패';setStatus(error.message||'파일을 읽지 못했습니다.',true);}
+  finally{txtFileInput.value='';button.disabled=false;openViewerBtn.disabled=false;selector.disabled=false;}
+});
+$('#readerTextEncoding').addEventListener('change',async()=>{
+  const file=readerTxtSource,button=$('#chooseTxtBtn'),selector=$('#readerTextEncoding');
+  if(!file||button.disabled)return;
+  button.disabled=true;openViewerBtn.disabled=true;selector.disabled=true;setStatus('선택한 인코딩으로 다시 읽는 중…');
+  try{await readerReady;await loadReaderFile(file,selector.value);}
+  catch(error){$('#readerTextEncodingDetected').textContent='읽기 실패';setStatus(error.message||'파일을 읽지 못했습니다.',true);}
+  finally{button.disabled=false;openViewerBtn.disabled=false;selector.disabled=false;}
 });
 
 /* ---------------- 팝업 열기/닫기 ---------------- */
@@ -4548,7 +4577,7 @@ async function openViewer(){
   fullText=text;
   $('#viewerSettings').classList.remove('open');
   await readerDisplay(record,generation);
-  if(generation===readerState.generation)window.readerLibrary?.onReaderOpen();
+  if(generation===readerState.generation){clearReaderTxtEncoding();window.readerLibrary?.onReaderOpen();}
 }
 
 function closeViewer(){
@@ -4589,7 +4618,7 @@ async function openRecentBook(id){
     const openText=unpacked.hasInsights?unpacked.body:bookRecord.text;
     if(unpacked.hasInsights)await window.ReaderInsightsData.save(openText,unpacked.metadata);
     inputText.value=openText;fullText=openText;
-    inputFileName=meta.fileName||'';inputBookChapters=meta.chapters||[];inputBookInfo={bookTitle:meta.bookTitle||'',bookAuthor:meta.bookAuthor||'',cover:meta.cover||''};
+    inputFileName=meta.fileName||'';inputBookChapters=meta.chapters||[];inputBookInfo={bookTitle:meta.bookTitle||'',bookAuthor:meta.bookAuthor||'',cover:meta.cover||''};clearReaderTxtEncoding();
     updateInputCharacterCount();
     hideRecentHistory();setStatus('');$('#viewerSettings').classList.remove('open');
     viewerOverlay.classList.add('active');

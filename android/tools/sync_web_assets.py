@@ -21,6 +21,7 @@ DEPENDENCIES = (
     "reader-solboard.css",
     "reader-library.js",
     "reader-library.css",
+    "reader-text-decoder.js",
 )
 
 def stage():

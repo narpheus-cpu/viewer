@@ -1,7 +1,7 @@
 name: SOLBoard web integration
 on:
   push:
-    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors', 'feature/board-header-transparency', 'fix/board-header-visible-transparency', 'fix/board-header-overlay-canvas', 'feature/reader-library-home', 'feature/library-book-tools']
+    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors', 'feature/board-header-transparency', 'fix/board-header-visible-transparency', 'fix/board-header-overlay-canvas', 'feature/reader-library-home', 'feature/library-book-tools', 'fix/reader-text-encoding']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,8 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
+      - run: node tests/reader-text-decoder.cjs
+      - run: node tests/reader-text-import.cjs
       - run: node tests/reader-library-home.cjs
       - run: node tests/solboard-core.cjs
       - run: node tests/solboard-integration.cjs
