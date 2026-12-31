@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),root=$('readerLibraryHome');
 if(!root)return;
 const defaults={bg:'#f2f1ed',paper:'#fffefa',ink:'#252629',accent:'#25364b',texture:'none',strength:0,view:'grid',sort:'recent',compose:null};
 const key='ebookReaderLibraryHomeV1',textures=['none','grain','plaster','concrete','patina'];
-let prefs={...defaults},metas=[],boardIds=new Set(),request=0,first=true,composeTouched=false;
+let prefs={...defaults},metas=[],boardIds=new Set(),request=0,first=true,composeTouched=false,fileComposePrevious=null;
 try{prefs={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')};}catch{}
 for(const k of ['bg','paper','ink','accent'])if(!/^#[0-9a-f]{6}$/i.test(prefs[k]))prefs[k]=defaults[k];
 if(!textures.includes(prefs.texture))prefs.texture='none';
@@ -26,9 +26,11 @@ function compose(show,title='텍스트 입력',remember=true){
   if(show)$('libraryComposeTitle').textContent=title;
   if(remember){composeTouched=true;prefs.compose=show;save();}
 }
-function showCompose(title='텍스트 입력'){compose(true,title);}
-$('libraryTextBtn').onclick=()=>{const show=$('libraryCompose').hidden;compose(show);if(show){$('libraryCompose').scrollIntoView({block:'nearest'});$('inputText').focus();}};
-$('libraryCloseCompose').onclick=()=>{compose(false);$('libraryTextBtn').focus();};
+function showCompose(title='텍스트 입력'){if(title==='책 추가'){if(fileComposePrevious===null)fileComposePrevious=!$('libraryCompose').hidden;composeTouched=true;compose(true,title,false);}else compose(true,title);}
+function onReaderOpen(){if(fileComposePrevious===false)compose(false,'텍스트 입력',false);fileComposePrevious=null;}
+$('libraryTextBtn').onclick=()=>{fileComposePrevious=null;const show=$('libraryCompose').hidden;compose(show);if(show){$('libraryCompose').scrollIntoView({block:'nearest'});$('inputText').focus();}};
+$('libraryCloseCompose').onclick=()=>{fileComposePrevious=null;compose(false);$('libraryTextBtn').focus();};
+$('inputText').addEventListener('input',()=>{if(!$('libraryCompose').hidden){fileComposePrevious=null;composeTouched=true;prefs.compose=true;save();}});
 function info(m){
   let title=String(m.bookTitle||'').trim(),author=String(m.bookAuthor||'').trim();
   const file=String(m.fileName||'').replace(/\.(txt|epub)$/i,'').trim();
@@ -133,7 +135,7 @@ for(const [k,id] of Object.entries(colorIds))$(id).oninput=e=>{prefs[k]=e.target
 $('libraryTexture').onchange=e=>{prefs.texture=e.target.value;apply();save();};
 $('libraryTextureStrength').oninput=e=>{prefs.strength=Number(e.target.value);$('libraryTextureValue').textContent=prefs.strength+'%';apply();save();};
 $('libraryReset').onclick=()=>{for(const k of ['bg','paper','ink','accent','texture','strength'])prefs[k]=defaults[k];syncSettings();apply();save();};
-apply();window.readerLibrary={refresh,refreshIfHome,showCompose};
-void readerReady.then(refresh);
+apply();window.readerLibrary={refresh,refreshIfHome,showCompose,onReaderOpen};
+void readerReady.then(refreshIfHome);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshIfHome();});
 })();

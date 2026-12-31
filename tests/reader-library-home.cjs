@@ -62,6 +62,7 @@ async function epub(){
   await page.screenshot({path:`test-results/library-${width}.png`,fullPage:true});
   await page.locator('#libraryTextBtn').click();assert.ok(await page.locator('#inputText').isVisible());
   await page.locator('#libraryCloseCompose').click();await page.locator('#recentHistoryBtn').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#recentList .recent-item').length===2);
   assert.equal(await page.locator('#recentList .recent-item').count(),2);
   await page.locator('#closeRecentHistory').click();
   assert.deepEqual(errors,[]);

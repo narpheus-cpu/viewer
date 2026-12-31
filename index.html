@@ -3107,6 +3107,7 @@ function parseReadingRecord(raw){
       chapters:Array.isArray(parsed.chapters)?parsed.chapters:[],
       textRef:typeof parsed.textRef==='string'?parsed.textRef:'',
       fileName:typeof parsed.fileName==='string'?parsed.fileName:null,
+      bookInfo:parsed.bookInfo&&typeof parsed.bookInfo==='object'?{bookTitle:String(parsed.bookInfo.bookTitle||'').slice(0,400),bookAuthor:String(parsed.bookInfo.bookAuthor||'').slice(0,200),cover:String(parsed.bookInfo.cover||'').slice(0,400000)}:null,
       pageContext:parsed.pageContext||null,
       pageIndex:Number.isFinite(Number(parsed.pageIndex))?Number(parsed.pageIndex):0,
       pageAnchor:parsed.pageAnchor!==null&&parsed.pageAnchor!==undefined&&Number.isFinite(Number(parsed.pageAnchor))?Number(parsed.pageAnchor):null,
@@ -3532,6 +3533,7 @@ function saveReadingSession(isOpen=viewerOverlay.classList.contains('active')){
     textRef:activeRecentId&&text===fullText?activeRecentId:'',
     chapters:activeRecentId&&text===fullText?[]:(isOpen?bookChapters:inputBookChapters),
     fileName:isOpen?(activeRecentMeta?.fileName||''):inputFileName,
+    bookInfo:activeRecentId&&text===fullText?null:inputBookInfo,
     pageIndex,
     pageAnchor,
     pageContext:readerState.context,
@@ -4503,6 +4505,7 @@ async function openViewer(){
   fullText=text;
   $('#viewerSettings').classList.remove('open');
   await readerDisplay(record,generation);
+  if(generation===readerState.generation)window.readerLibrary?.onReaderOpen();
 }
 
 function closeViewer(){
@@ -4667,7 +4670,7 @@ function applyReadingRecordToInput(reading){
   if(!reading||typeof reading.text!=='string')return;
   restoredSessionUpdatedAt=Math.max(restoredSessionUpdatedAt,Number(reading.updatedAt)||0);
   if(inputText.value!==reading.text)inputText.value=reading.text;
-  inputFileName=reading.fileName||'';inputBookChapters=reading.chapters||[];inputBookInfo=null;
+  inputFileName=reading.fileName||'';inputBookChapters=reading.chapters||[];inputBookInfo=reading.bookInfo||null;
   updateInputCharacterCount();
 }
 
