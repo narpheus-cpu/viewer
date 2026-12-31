@@ -28,6 +28,7 @@ const types={'.js':'application/javascript','.css':'text/css','.html':'text/html
   assert.equal(await page.locator('#readerBoardPanel').isVisible(),true);assert.equal(await page.evaluate(()=>visiblePageCount()),1);
   assert.equal(await page.evaluate(()=>readerBoard.state.mapped.items[0].position),await page.evaluate(()=>readerCanonical().indexOf('출발점')));
   assert.equal(await page.locator('#readerBoardGraph').isVisible(),true);
+  if(width<521)assert.ok(await page.evaluate(()=>{const a=document.querySelector('.top-page-nav').getBoundingClientRect(),b=document.querySelector('.book-actions').getBoundingClientRect();return a.bottom<=b.top+1;}),'mobile navigation and actions overlap');
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results','solboard-'+width+'.png')});
   assert.ok(await page.locator('#readerBoardGraph [data-node]').count()===3);
   assert.ok(await page.locator('#readerBoardGraph [data-from]').count()===2);
@@ -41,7 +42,7 @@ const types={'.js':'application/javascript','.css':'text/css','.html':'text/html
   assert.match(await page.locator('#pageInnerLeft').textContent(),/첫 챕터의 마지막 문장이다/);
   assert.ok(await page.locator('.rb-ref').count()>0);
   if(width<1024){
-   const ref=page.locator('.rb-ref').last();const badge=await ref.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x+5,y:r.y-6};});await page.mouse.click(badge.x,badge.y);
+   const ref=page.locator('.rb-ref').last();const badge=await ref.evaluate(e=>{const r=e.getBoundingClientRect(),style=getComputedStyle(e,'::after');return {x:r.x+parseFloat(style.left)+6,y:r.y-parseFloat(style.bottom)-5};});await page.mouse.click(badge.x,badge.y);
    await page.waitForFunction(()=>readerBoard.state.enabled);
    assert.equal(await page.locator('#readerBoardPanel').isVisible(),true);
   }

@@ -47,3 +47,11 @@
 .rb-source-focus{background:#cae3f0!important;color:#223b4d!important}
 #readerBoardGraph[hidden],#readerBoardEmpty[hidden]{display:none!important}
 ::highlight(solboard-source){background:#b8d9ed;color:#132b40}
+/* The added toolbar action must not compress the page-jump controls on phones. */
+@media(max-width:520px){
+ #book>.bookhead{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px;padding:5px 8px}
+ #book>.bookhead>.booktitle{grid-column:1;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #book>.bookhead>.top-page-nav{grid-column:2;grid-row:1;justify-content:flex-end}
+ #book>.bookhead>.book-actions{grid-column:1/-1;grid-row:2;justify-content:flex-end}
+}
+.rb-ref::after{left:-.25rem;bottom:.85rem}
