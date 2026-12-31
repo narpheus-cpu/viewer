@@ -3,7 +3,7 @@
 'use strict';
 const C=window.ReaderSOLBoardCore, $=id=>document.getElementById(id);
 const state={id:null,source:null,data:null,boards:[],mapped:null,enabled:false,ratio:56,index:-1,pin:false,focus:null,loading:false,stamp:0,positions:{},drawn:null};
-let dbPromise,writing=Promise.resolve(),openTicket=0,drag=null,zoom=1,ox=0,oy=0,base=null,g=null,layout=null,resizeTimer;
+let dbPromise,writing=Promise.resolve(),openTicket=0,drag=null,zoom=1,ox=0,oy=0,base=null,viewport=null,viewManual=false,g=null,layout=null,resizeTimer;
 function db(){
  if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('ebookViewerSOLBoardV1',1);r.onupgradeneeded=()=>r.result.createObjectStore('boards',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
  return dbPromise;
@@ -91,7 +91,7 @@ function render(force=false){
  const z=pageAnchors[pageIndex+visiblePageCount()]??readerCanonical().length+1;
  if(!state.pin){let next=-1;for(let i=0;i<items.length;i++){if(items[i].trigger<z)next=i;else break;}state.index=next;}
  refreshButtons(items);insertMarkers(items);focusSource(state.focus===state.index&&(state.enabled||matchMedia('(max-width:1023px)').matches)?items[state.index]:null);
- if(state.enabled&&(force||state.drawn!==items[state.index]))draw(items[state.index]);
+ if(state.enabled&&(force||state.drawn!==items[state.index]))draw(items[state.index],state.drawn===items[state.index]&&viewManual);
 }
 function select(i,pin=false){if(!Number.isInteger(i)||!state.boards[i])return;state.index=i;state.pin=pin;state.focus=null;render(true);}
 async function jump(){
@@ -103,9 +103,21 @@ async function jump(){
 }
 function renderReader(){window.readerBoardRenderOriginal();}
 function svgTransform(){if(g)g.setAttribute('transform',`translate(${ox} ${oy}) scale(${zoom})`);}
-function fit(){if(!g||!base)return;zoom=1;ox=oy=0;svgTransform();}
+function setViewport(box){viewport={...box};$('readerBoardGraph').setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);}
+function fit(){
+ if(!g||!base)return;
+ const svg=$('readerBoardGraph'),rect=svg.getBoundingClientRect(),header=$('readerBoardPanel').querySelector('.rb-head').getBoundingClientRect();
+ // Fit to the unobstructed area on first open / explicit fit, but use the FULL
+ // canvas as the viewport so panning and dragging can enter the header area.
+ const w=rect.width,h=rect.height,top=Math.min(Math.max(0,header.bottom-rect.top),Math.max(0,h-48));
+ if(w>0&&h>0){
+  const available=Math.max(1,h-top),s=Math.min(w/base.w,available/base.h);
+  setViewport({x:base.x+(base.w-w/s)/2,y:base.y-top/s+(base.h-available/s)/2,w:w/s,h:h/s});
+ }else setViewport(base);
+ zoom=1;ox=oy=0;viewManual=false;svgTransform();
+}
 function draw(b,preserveView=false){
- const previous={zoom,ox,oy};state.drawn=b;const svg=$('readerBoardGraph');svg.replaceChildren();$('readerBoardDetail').textContent='';$('readerBoardEmpty').hidden=!!b;svg.toggleAttribute('hidden',!b);if(!b){$('readerBoardEmpty').textContent=state.data?'현재 구간에 연결된 판서가 없습니다.':'판서 JSON을 등록해 주세요.';return;}
+ const previous={zoom,ox,oy,viewport,viewManual};state.drawn=b;const svg=$('readerBoardGraph');svg.replaceChildren();$('readerBoardDetail').textContent='';$('readerBoardEmpty').hidden=!!b;svg.toggleAttribute('hidden',!b);if(!b){g=null;base=null;viewport=null;viewManual=false;$('readerBoardEmpty').textContent=state.data?'현재 구간에 연결된 판서가 없습니다.':'판서 JSON을 등록해 주세요.';return;}
  const style=window.readerAppearance?.boardStyle?.()||{},plan=C.viewPlan(b),cw=style.boardCardWidth||210,fs=style.boardFontSize||18,lh=fs*25/18,pad=style.boardCardPadding??14,metrics=new Map();
  const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font=fs+'px '+(style.fontFamily||'Arial, sans-serif');
  const available=Math.max(fs,cw-pad*2);
@@ -123,7 +135,7 @@ function draw(b,preserveView=false){
  const saved=state.positions[C.boardKey(b)]||{};for(const [id,p] of Object.entries(saved))if(map.has(id)&&Number.isFinite(p.x)&&Number.isFinite(p.y))map.set(id,{x:p.x,y:p.y});
  const rects=b.nodes.map(n=>({id:n.id,...map.get(n.id),hx:cw/2,hy:metrics.get(n.id).hh}));
  const minX=Math.min(...rects.map(r=>r.x-r.hx))-60,minY=Math.min(...rects.map(r=>r.y-r.hy))-95,maxX=Math.max(...rects.map(r=>r.x+r.hx))+60,maxY=Math.max(...rects.map(r=>r.y+r.hy))+60;
- base={x:minX,y:minY,w:maxX-minX,h:maxY-minY};svg.setAttribute('viewBox',`${base.x} ${base.y} ${base.w} ${base.h}`);
+ base={x:minX,y:minY,w:maxX-minX,h:maxY-minY};
  const defs=node('defs'),arrow=node('marker',{id:'rb-arrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'});arrow.append(node('path',{d:'M0 0 L8 4 L0 8',class:'rb-arrow',fill:'#a7bdd1'}));defs.append(arrow);svg.append(defs);g=node('g');svg.append(g);
  const used=new Map();
  for(const e of b.edges){const a=rects.find(r=>r.id===e.from),z=rects.find(r=>r.id===e.to),key=JSON.stringify([e.from,e.to]),n=used.get(key)||0;used.set(key,n+1);
@@ -134,10 +146,10 @@ function draw(b,preserveView=false){
   group.onclick=()=>{if(drag?.moved)return;let was=group.classList.contains('rb-focused');const near=new Set([n.id]);for(const e of b.edges)if(e.from===n.id)near.add(e.to);else if(e.to===n.id)near.add(e.from);for(const x of g.children){x.classList.toggle('rb-focused',!was&&x===group);x.classList.toggle('rb-dim',!was&&(x.dataset.node!==undefined?!near.has(x.dataset.node):x.dataset.from!==n.id&&x.dataset.to!==n.id));}$('readerBoardDetail').textContent=was?'':n.label+(n.note==null?'':'\n'+(typeof n.note==='string'?n.note:JSON.stringify(n.note)));};
   group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();group.onclick();}};g.append(group);
  }
- if(preserveView){zoom=previous.zoom;ox=previous.ox;oy=previous.oy;svgTransform();}else fit();
+ if(preserveView&&previous.viewport){setViewport(previous.viewport);zoom=previous.zoom;ox=previous.ox;oy=previous.oy;viewManual=previous.viewManual;svgTransform();}else fit();
 }
 function point(e){const m=$('readerBoardGraph').getScreenCTM();return m?new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()):null;}
-function scale(by,p){if(!base)return;const old=zoom;zoom=Math.max(.2,Math.min(8,zoom*by));p??={x:base.x+base.w/2,y:base.y+base.h/2};ox=p.x-(p.x-ox)*zoom/old;oy=p.y-(p.y-oy)*zoom/old;svgTransform();}
+function scale(by,p){if(!base)return;viewManual=true;const old=zoom;zoom=Math.max(.2,Math.min(8,zoom*by));p??={x:(viewport||base).x+(viewport||base).w/2,y:(viewport||base).y+(viewport||base).h/2};ox=p.x-(p.x-ox)*zoom/old;oy=p.y-(p.y-oy)*zoom/old;svgTransform();}
 async function importFile(file){
  const owner=state.id,raw=state.source; if(!owner||!raw)throw Error('먼저 도서를 열어 주세요.');
  if(file.size>20*1024*1024)throw Error('20MB 이하의 판서 JSON을 선택해 주세요.');
@@ -166,9 +178,9 @@ function init(){
  $('readerBoardSelect').onchange=e=>select(Number(e.target.value),true);$('readerBoardPrev').onclick=()=>select(state.index-1,true);$('readerBoardNext').onclick=()=>select(state.index+1,true);$('readerBoardPin').onclick=()=>{state.pin=!state.pin;render(true);};$('readerBoardSource').onclick=jump;$('readerBoardMobileBack').onclick=()=>toggle(false,false);$('readerBoardFit').onclick=fit;$('readerBoardZoomIn').onclick=()=>scale(1.2);$('readerBoardZoomOut').onclick=()=>scale(1/1.2);
  const svg=$('readerBoardGraph');svg.addEventListener('wheel',e=>{e.preventDefault();scale(e.deltaY<0?1.13:1/1.13,point(e));},{passive:false});
  svg.addEventListener('pointerdown',e=>{if(e.button!==0||!g)return;const p=point(e);if(!p)return;const id=e.target.closest('[data-node]')?.dataset.node;drag={p,ox,oy,clientX:e.clientX,clientY:e.clientY,id,original:id?layout.map.get(id):null,moved:false};});
- svg.addEventListener('pointermove',e=>{if(!drag||!g)return;const p=point(e);if(!p)return;if(!drag.moved&&Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY)<5)return;drag.moved=true;svg.setPointerCapture?.(e.pointerId);if(drag.id){const x=g.querySelectorAll('[data-node]');for(const el of x)if(el.dataset.node===drag.id)el.setAttribute('transform',`translate(${(p.x-drag.p.x)/zoom} ${(p.y-drag.p.y)/zoom})`);}else{ox=drag.ox+p.x-drag.p.x;oy=drag.oy+p.y-drag.p.y;svgTransform();}});
- const endDrag=e=>{if(!drag)return;const d=drag,p=point(e);if(d.moved&&d.id&&d.original&&p&&state.drawn){const key=C.boardKey(state.drawn);state.positions[key]??=Object.create(null);Object.defineProperty(state.positions[key],d.id,{value:{x:d.original.x+(p.x-d.p.x)/zoom,y:d.original.y+(p.y-d.p.y)/zoom},enumerable:true,configurable:true,writable:true});remember();draw(state.drawn);}setTimeout(()=>{if(drag===d)drag=null;},0);};
- svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',()=>{drag=null;draw(state.drawn);});
+ svg.addEventListener('pointermove',e=>{if(!drag||!g)return;const p=point(e);if(!p)return;if(!drag.moved&&Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY)<5)return;drag.moved=true;viewManual=true;svg.setPointerCapture?.(e.pointerId);if(drag.id){const x=g.querySelectorAll('[data-node]');for(const el of x)if(el.dataset.node===drag.id)el.setAttribute('transform',`translate(${(p.x-drag.p.x)/zoom} ${(p.y-drag.p.y)/zoom})`);}else{ox=drag.ox+p.x-drag.p.x;oy=drag.oy+p.y-drag.p.y;svgTransform();}});
+ const endDrag=e=>{if(!drag)return;const d=drag,p=point(e);if(d.moved&&d.id&&d.original&&p&&state.drawn){const key=C.boardKey(state.drawn);state.positions[key]??=Object.create(null);Object.defineProperty(state.positions[key],d.id,{value:{x:d.original.x+(p.x-d.p.x)/zoom,y:d.original.y+(p.y-d.p.y)/zoom},enumerable:true,configurable:true,writable:true});remember();draw(state.drawn,true);}setTimeout(()=>{if(drag===d)drag=null;},0);};
+ svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',()=>{drag=null;draw(state.drawn,true);});
  const divider=$('readerBoardDivider');let resizing=false,pendingRatio=56;
  const setRatio=n=>{state.ratio=Math.max(40,Math.min(72,Math.round(n)));setupMode();};
  divider.onpointerdown=e=>{if(restoreInProgress)return;resizing=true;pendingRatio=state.ratio;divider.setPointerCapture(e.pointerId);e.preventDefault();};
@@ -177,7 +189,11 @@ function init(){
  divider.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();setRatio(state.ratio+(e.key==='ArrowLeft'?-2:2));remember();scheduleRepaginate(0);}};
  // Do not route graph taps or swipes to the reader's page-turn recognizer.
  for(const el of [$('readerBoardPanel'),divider])for(const event of ['pointerdown','pointerup','pointermove','click','mousedown','mouseup','touchstart','touchend','touchmove','keydown'])el.addEventListener(event,e=>e.stopPropagation());
- addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{setupMode();if(state.enabled&&state.drawn)fit();},100);});
+ if(globalThis.ResizeObserver){
+  const observer=new ResizeObserver(()=>{if(state.enabled&&state.drawn&&!viewManual&&!drag)fit();});
+  observer.observe(svg);observer.observe($('readerBoardPanel').querySelector('.rb-head'));
+ }
+ addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{setupMode();if(state.enabled&&state.drawn&&!viewManual)fit();},100);});
  setupMode();refreshList();
 }
 window.readerBoard={init,prepare,render,refreshAppearance(){if(state.enabled&&state.drawn)draw(state.drawn,true);},close(){++openTicket;state.enabled=false;state.id=null;state.source=null;state.data=null;state.boards=[];state.mapped=null;setupMode();if($('readerBoardDialog').open)$('readerBoardDialog').close();globalThis.CSS?.highlights?.delete('solboard-source');},state,mapBoards};

@@ -149,9 +149,6 @@
       const percent=clamp(state.boardHeaderTransparency,0,0,100);
       value.textContent=percent+'%';
       panel.querySelector('[data-ra="boardHeaderTransparency"]').setAttribute('aria-valuetext',percent+'% 투명');
-      const sameColor=color(state.boardHeader,boardColors.boardHeader[1]).toLowerCase()===color(state.boardBackground,boardColors.boardBackground[1]).toLowerCase();
-      const hasTexture=!!(Object.hasOwn(textures,state.boardPattern)&&clamp(state.boardStrength,24,0,100)>0||state.boardPattern==='image'&&files.has('boardImage')&&clamp(state.boardStrength,24,0,100)>0||clamp(state.boardGrain,0,0,100)>0);
-      panel.querySelector('[data-ra-board-transparency-note]').hidden=!(percent>0&&sameColor&&!hasTexture);
     }
     const svg=panel?.querySelector('.ra-board-preview svg');if(!svg)return;
     const w=style.boardCardWidth,fs=style.boardFontSize,edge=style.boardEdgeSize,lh=fs*25/18;
@@ -159,7 +156,7 @@
     function wrap(label){const lines=[];let line='';for(const ch of Array.from(label)){const value=line+ch;if(line&&(ctx?ctx.measureText(value).width:value.length*fs)>Math.max(fs,w-2*style.boardCardPadding)){lines.push(line);line=ch;}else line=value;}lines.push(line);return lines;}
     const lineSets=['핵심 개념','관련 개념'].map(wrap);
     const heights=lineSets.map(lines=>Math.max(60,lines.length*lh+2*style.boardCardPadding));
-    const gap=Math.max(80,edge*3+30),x=40,top=18,second=top+heights[0]+gap;
+    const gap=Math.max(80,edge*3+30),x=40,top=6,second=top+heights[0]+gap;
     svg.setAttribute('viewBox','0 0 '+(w+80)+' '+(second+heights[1]+20));
     const cards=svg.querySelectorAll('.rb-card'),labels=svg.querySelectorAll('.rb-node-text');
     [top,second].forEach((y,i)=>{const card=cards[i],label=labels[i],h=heights[i],lines=lineSets[i];card.setAttribute('x',x);card.setAttribute('y',y);card.setAttribute('width',w);card.setAttribute('height',h);label.replaceChildren();lines.forEach((line,j)=>{const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');t.setAttribute('x',x+w/2);t.setAttribute('y',y+h/2+(j-(lines.length-1)/2)*lh+fs*.34);t.textContent=line;label.append(t);});});
@@ -402,7 +399,7 @@
       '<rect class="rb-card rb-root"/><rect class="rb-card"/><text class="rb-node-text" text-anchor="middle">핵심 개념</text><text class="rb-node-text" text-anchor="middle">관련 개념</text></svg>'+
       '<div class="rb-preview-source"><span>본문 연결</span> <span class="rb-preview-marker">1</span><span class="rb-preview-highlight">원문 강조</span></div></div>'+
       '<div class="ra-fields ra-toolbar-fields"><label>색 조합<select data-ra-board-theme><option value="">직접 설정</option><option value="navy">딥 네이비 · 실버 (기본)</option><option value="paper">오래된 종이</option><option value="chalk">딥그린 칠판</option><option value="retro">뮤트 레트로</option></select></label>'+
-      '<label>판서 상단 배경 투명도<input id="ra-board-header-transparency" data-ra="boardHeaderTransparency" type="range" min="0" max="100" step="1" value="0" aria-label="판서 상단 배경 투명도" title="0% 불투명 · 100% 투명"><output for="ra-board-header-transparency" data-ra-board-header-transparency-value>0%</output><small>0% 불투명 · 100% 투명</small><small data-ra-board-transparency-note hidden>상단과 판서 바탕색이 같아 투명도 차이가 보이지 않습니다.</small></label>'+
+      '<label>판서 상단 배경 투명도<input id="ra-board-header-transparency" data-ra="boardHeaderTransparency" type="range" min="0" max="100" step="1" value="0" aria-label="판서 상단 배경 투명도" title="0% 불투명 · 100% 투명"><output for="ra-board-header-transparency" data-ra-board-header-transparency-value>0%</output><small>0% 불투명 · 100% 상단 뒤 카드까지 표시</small></label>'+
       select('boardPattern','배경 질감',patternOptions)+field('boardStrength','무늬·이미지 진하기','range','24','min="0" max="100"')+
       field('boardGrain','필름그레인','range','0','min="0" max="100"')+
       select('boardImageMode','이미지 배치',{cover:'채우기',tile:'반복'})+field('boardTile','반복 크기 (px)','number','120','min="40" max="600"')+

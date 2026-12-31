@@ -1,7 +1,7 @@
 name: SOLBoard web integration
 on:
   push:
-    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors', 'feature/board-header-transparency', 'fix/board-header-visible-transparency']
+    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors', 'feature/board-header-transparency', 'fix/board-header-visible-transparency', 'fix/board-header-overlay-canvas']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
       - run: node tests/solboard-core.cjs
       - run: node tests/solboard-integration.cjs
       - run: node tests/solboard-appearance.cjs
+      - run: node tests/solboard-header-overlay.cjs
       - name: Compare existing reader regressions against unchanged baseline
         run: |
           git worktree add --detach "$RUNNER_TEMP/reader-baseline" be1f231719a47ee1c8da1832dd2c96f7df5f3625
