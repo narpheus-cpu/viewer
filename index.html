@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="./reader-appearance.css?v=3">
 <script src="./reader-appearance.js?v=7"></script>
 <link rel="stylesheet" href="./reader-solboard.css?v=6">
+<link rel="stylesheet" href="./reader-library.css?v=1">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#202020">
@@ -13,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<title>전자책 뷰어 - 모바일</title>
+<title>SOLBoard · 전자책 서재</title>
 <script>
 /*! markdown-it 15.0.3 | https://github.com/markdown-it/markdown-it
 Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin.
@@ -2442,7 +2443,35 @@ async function importEpub(file){
     const plain=section.blocks.map(htmlToStableText).join('\n\n')||section.title;
     chapters.push({title:section.title,start:text.length,blocks:section.blocks});text+=plain+'\n\n';
   }
-  return {text,chapters};
+  const metadata=epubElements(opf,'metadata')[0];
+  const bookTitle=epubElements(metadata||opf,'title')[0]?.textContent.trim().slice(0,400)||'';
+  const bookAuthor=epubElements(metadata||opf,'creator')[0]?.textContent.trim().slice(0,200)||'';
+  const coverId=epubElements(metadata||opf,'meta').find(m=>m.getAttribute('name')==='cover')?.getAttribute('content');
+  const coverItem=[...manifest.values()].find(m=>m.properties.includes('cover-image'))||manifest.get(coverId);
+  let cover='';
+  if(coverItem&&/^image\/(png|jpeg|gif|webp|avif)$/.test(coverItem.type)){
+    try{
+      const entry=epubEntry(zip,coverItem.path);
+      if(entry&&(!entry._data?.uncompressedSize||entry._data.uncompressedSize<=8*1024*1024)){
+        const bytes=await entry.async('uint8array');
+        if(bytes.length<=8*1024*1024)cover=await readerLibraryThumbnail(bytes,coverItem.type);
+      }
+    }catch{} // A cover failure never prevents opening an otherwise valid book.
+  }
+  return {text,chapters,bookInfo:{bookTitle,bookAuthor,cover}};
+}
+async function readerLibraryThumbnail(bytes,type){
+  const url=URL.createObjectURL(new Blob([bytes],{type}));
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>40000000)return '';
+    const scale=Math.min(1,360/img.naturalWidth,520/img.naturalHeight);
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const result=canvas.toDataURL('image/jpeg',0.82);
+    return result.length<=400000?result:'';
+  }finally{URL.revokeObjectURL(url);}
 }
 function decodeSafe(value){try{return decodeURIComponent(value);}catch{return value;}}
 
@@ -2471,7 +2500,7 @@ async function loadReaderFile(file){
       await window.ReaderInsightsData.save(text,normalized);
     }
   }
-  inputText.value=text;inputBookChapters=imported.chapters;
+  inputText.value=text;inputBookChapters=imported.chapters;inputBookInfo=imported.bookInfo||null;
   inputFileName=file.name;userEditedAfterRestore=true;updateInputCharacterCount();
   flushReadingSessionSave(false);
   const count=epub?imported.chapters.length:detectTextChapters(text).length;
@@ -2751,36 +2780,73 @@ function setupReaderTools(){
 </head>
 <body>
 
-<div class="app">
-  <section class="panel">
-    <h1>전자책으로 보기</h1>
-    <div class="sub">텍스트를 입력하고 버튼을 누르면, 입력한 내용을 페이지 단위로 넘겨볼 수 있는 전자책 뷰어 팝업이 열립니다.</div>
-
-    <div class="reader-app-actions"><button class="secondary" id="readerInstallApp" type="button" aria-describedby="readerAppInstallNotice">앱으로 설치</button><span id="readerAppInstallNotice" role="status" aria-live="polite" hidden></span></div>
-
-    <label for="inputText">텍스트 입력 <span id="inputCharCount" class="character-count" title="공백·탭·줄바꿈 제외">0자</span></label>
-    <textarea id="inputText" placeholder="여기에 텍스트(마크다운 서식 가능)를 입력하거나 붙여넣으세요."></textarea>
-    <div class="input-actions">
-      <button class="secondary" id="chooseTxtBtn" type="button">TXT / EPUB 열기</button>
-      <button class="secondary" id="recentHistoryBtn" type="button">최근 내역</button>
+<main class="app library-home" id="readerLibraryHome">
+  <header class="library-header">
+    <div class="library-header-inner">
+      <div class="library-brand"><span class="library-mark" aria-hidden="true"></span><div><h1>SOLBoard</h1><span>나의 전자책</span></div></div>
+      <nav class="library-nav" aria-label="서재 메뉴">
+        <button id="chooseTxtBtn" class="library-add" type="button">＋ 책 추가</button>
+        <button id="libraryTextBtn" type="button" aria-controls="libraryCompose" aria-expanded="false">텍스트 입력</button>
+        <button id="librarySettingsBtn" type="button" aria-haspopup="dialog">설정</button>
+      </nav>
       <input class="hidden-file-input" id="txtFileInput" type="file" accept=".txt,.epub,text/plain,application/epub+zip">
     </div>
-
-    <button class="primary" id="openViewerBtn" type="button">📖 전자책으로 보기</button>
-    <div class="break-options" role="group" aria-label="본문 개행 옵션 (복수 선택 가능)">
-      <button type="button" data-break-option="breakSentence" aria-pressed="false">문장 단위</button>
-      <button type="button" data-break-option="breakQuotes" aria-pressed="false">쌍따옴표</button>
-      <button type="button" data-break-option="breakAdverbs" aria-pressed="false">접속부사</button>
+  </header>
+  <div class="library-content">
+    <div class="library-compose" id="libraryCompose" hidden>
+      <div class="library-section-head"><h2 id="libraryComposeTitle">텍스트 입력</h2><button id="libraryCloseCompose" type="button">닫기</button></div>
+      <label for="inputText">본문 <span id="inputCharCount" class="character-count" title="공백·탭·줄바꿈 제외">0자</span></label>
+      <textarea id="inputText" placeholder="읽을 텍스트를 입력하거나 붙여넣으세요."></textarea>
+      <div class="library-compose-actions">
+        <div class="break-options" role="group" aria-label="본문 개행 옵션 (복수 선택 가능)">
+          <button type="button" data-break-option="breakSentence" aria-pressed="false">문장 단위</button>
+          <button type="button" data-break-option="breakQuotes" aria-pressed="false">쌍따옴표</button>
+          <button type="button" data-break-option="breakAdverbs" aria-pressed="false">접속부사</button>
+        </div>
+        <button class="primary" id="openViewerBtn" type="button">읽기 시작</button>
+      </div>
+      <div class="break-hint">개행 옵션은 복수 선택할 수 있습니다.</div>
     </div>
-    <div class="break-hint">복수 선택 가능 · 선택한 조건을 함께 적용합니다.</div>
-    <div class="status" id="status"></div>
-  </section>
-</div>
+    <div class="status library-status" id="status" role="status" aria-live="polite"></div>
+    <section class="library-resume" aria-labelledby="libraryResumeTitle">
+      <h2 id="libraryResumeTitle">이어서 읽기</h2>
+      <div id="libraryResumeBody" class="library-resume-body"><p>서재를 불러오는 중…</p></div>
+    </section>
+    <section class="library-shelf" aria-labelledby="libraryShelfTitle">
+      <div class="library-section-head">
+        <div class="library-shelf-heading"><h2 id="libraryShelfTitle">내 서재</h2><span id="libraryCount"></span></div>
+        <button class="library-manage" id="recentHistoryBtn" type="button">서재 관리</button>
+      </div>
+      <div class="library-tools">
+        <input id="librarySearch" type="search" aria-label="서재 검색" placeholder="제목 또는 저자 검색">
+        <select id="librarySort" aria-label="정렬"><option value="recent">최근 읽은 순</option><option value="title">제목순</option><option value="added">추가한 순</option><option value="progress">진도순</option></select>
+        <div class="library-view-toggle" role="group" aria-label="서재 보기 방식"><button id="libraryGridBtn" type="button" aria-pressed="true">▦ <span>표지</span></button><button id="libraryListBtn" type="button" aria-pressed="false">☰ <span>목록</span></button></div>
+      </div>
+      <div id="libraryShelf" class="library-books" aria-live="polite"></div>
+    </section>
+    <footer class="library-footer">
+      <span>이 기기에 저장된 최근 20권 · TXT / EPUB</span>
+      <div class="reader-app-actions"><button class="secondary" id="readerInstallApp" type="button" aria-describedby="readerAppInstallNotice">앱으로 설치</button><span id="readerAppInstallNotice" role="status" aria-live="polite" hidden></span></div>
+    </footer>
+  </div>
+</main>
+<dialog class="library-settings" id="librarySettings" aria-labelledby="librarySettingsTitle">
+  <div class="library-section-head"><h2 id="librarySettingsTitle">서재 꾸미기</h2><button id="libraryCloseSettings" type="button">닫기</button></div>
+  <div class="library-settings-fields">
+    <label>배경색 <input id="libraryBg" type="color"></label>
+    <label>카드 배경 <input id="libraryPaper" type="color"></label>
+    <label>글자색 <input id="libraryInk" type="color"></label>
+    <label>강조색 <input id="libraryAccent" type="color"></label>
+    <label>배경 질감 <select id="libraryTexture"><option value="none">없음</option><option value="grain">필름 그레인</option><option value="plaster">오래된 종이</option><option value="concrete">석재</option><option value="patina">빈티지 페인트</option></select></label>
+    <label>질감 강도 <input id="libraryTextureStrength" type="range" min="0" max="100" step="1"><output id="libraryTextureValue"></output></label>
+  </div>
+  <button id="libraryReset" type="button">기본 디자인으로 복원</button>
+</dialog>
 
 <div class="recent-overlay" id="recentOverlay" aria-hidden="true">
   <section class="recent-panel" role="dialog" aria-modal="true" aria-labelledby="recentTitle">
     <div class="recent-head">
-      <strong id="recentTitle">최근 내역 · 최대 20개</strong>
+      <strong id="recentTitle">서재 관리 · 최근 20권</strong>
       <div class="recent-head-actions">
         <button class="secondary" id="clearRecentHistory" type="button">전체 삭제</button>
         <button class="secondary" id="closeRecentHistory" type="button">닫기</button>
@@ -2935,7 +3001,7 @@ function setupReaderTools(){
   <button type="button" id="readerBoardCloseDialog">닫기</button>
 </dialog>
 <script src="./reader-solboard-core.js?v=2"></script>
-<script src="./reader-solboard.js?v=3"></script>
+<script src="./reader-solboard.js?v=4"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -3021,6 +3087,7 @@ const RECENT_TEXT_STORE='texts';
 const RECENT_META_STORE='meta';
 const RECENT_LIMIT=20;
 let inputFileName='';
+let inputBookInfo=null;
 let activeRecentId='';
 let activeRecentMeta=null;
 let recentSaveTimer=0;
@@ -3040,6 +3107,7 @@ function parseReadingRecord(raw){
       chapters:Array.isArray(parsed.chapters)?parsed.chapters:[],
       textRef:typeof parsed.textRef==='string'?parsed.textRef:'',
       fileName:typeof parsed.fileName==='string'?parsed.fileName:null,
+      bookInfo:parsed.bookInfo&&typeof parsed.bookInfo==='object'?{bookTitle:String(parsed.bookInfo.bookTitle||'').slice(0,400),bookAuthor:String(parsed.bookInfo.bookAuthor||'').slice(0,200),cover:String(parsed.bookInfo.cover||'').slice(0,400000)}:null,
       pageContext:parsed.pageContext||null,
       pageIndex:Number.isFinite(Number(parsed.pageIndex))?Number(parsed.pageIndex):0,
       pageAnchor:parsed.pageAnchor!==null&&parsed.pageAnchor!==undefined&&Number.isFinite(Number(parsed.pageAnchor))?Number(parsed.pageAnchor):null,
@@ -3250,6 +3318,7 @@ async function deleteRecentById(id){
   }finally{db.close();}
   void readerDeleteCache(id);
   if(activeRecentId===id){activeRecentId='';activeRecentMeta=null;}
+  window.readerLibrary?.refreshIfHome();
 }
 
 async function clearRecentHistory(){
@@ -3263,6 +3332,7 @@ async function clearRecentHistory(){
   activeRecentId='';
   activeRecentMeta=null;
   void readerDeleteCache();
+  window.readerLibrary?.refreshIfHome();
 }
 
 async function pruneRecentHistory(){
@@ -3276,6 +3346,7 @@ async function upsertRecentText(text,{resetPosition=true,fileName}={}){
     (inputBookChapters===activeRecentMeta.chapters||(!inputBookChapters.length&&!activeRecentMeta.chapters?.length))){
     const meta=currentRecentPositionMeta();
     if(typeof fileName==='string')meta.fileName=fileName;
+    if(inputBookInfo)Object.assign(meta,inputBookInfo);
     activeRecentMeta=meta;await putRecentMeta(meta);return meta;
   }
   const id=await digestTextId(text+(inputBookChapters.length?'\0epub\0'+JSON.stringify(inputBookChapters):''));
@@ -3288,6 +3359,10 @@ async function upsertRecentText(text,{resetPosition=true,fileName}={}){
   const meta={
     id,
     title:makeRecentTitle(text),
+    bookTitle:inputBookInfo?.bookTitle||existing?.bookTitle||'',
+    bookAuthor:inputBookInfo?.bookAuthor||existing?.bookAuthor||'',
+    cover:inputBookInfo?.cover||existing?.cover||'',
+    progress:resetPosition?0:(existing?.progress??null),
     chapters:inputBookChapters,
     fileName:typeof fileName==='string'?fileName:(existing?.fileName||''),
     length:String(text).length,
@@ -3307,10 +3382,14 @@ async function upsertRecentText(text,{resetPosition=true,fileName}={}){
 
 function currentRecentPositionMeta(){
   if(!activeRecentId||!activeRecentMeta)return null;
-  const safeIndex=Math.min(Math.max(0,pageIndex),Math.max(0,pageAnchors.length-1));
-  const anchor=pageAnchors.length?readerAnchor():0;
+  if(!pages.length||!fullText)return {...activeRecentMeta};
+  const anchor=readerAnchor();
+  const length=readerState.canonical?.length||0;
+  const atEnd=pages.length&&pageIndex+visiblePageCount()>=pages.length&&!pages.slice(pageIndex).some(page=>page.includes('data-reader-pending='));
+  const progress=length&&pages.length?(atEnd?100:Math.min(99,Math.max(0,Math.round(anchor/length*100)))):activeRecentMeta.progress??null;
   return {
     ...activeRecentMeta,
+    progress,
     id:activeRecentId,
     pageIndex,
     pageAnchor:anchor,
@@ -3325,7 +3404,7 @@ async function saveActiveRecentPosition(){
   const meta=currentRecentPositionMeta();
   if(!meta)return;
   activeRecentMeta=meta;
-  try{await putRecentMeta(meta);}catch(e){}
+  try{await putRecentMeta(meta);window.readerLibrary?.refreshIfHome();}catch(e){}
 }
 
 function scheduleActiveRecentPositionSave(delay=180){
@@ -3454,6 +3533,7 @@ function saveReadingSession(isOpen=viewerOverlay.classList.contains('active')){
     textRef:activeRecentId&&text===fullText?activeRecentId:'',
     chapters:activeRecentId&&text===fullText?[]:(isOpen?bookChapters:inputBookChapters),
     fileName:isOpen?(activeRecentMeta?.fileName||''):inputFileName,
+    bookInfo:activeRecentId&&text===fullText?null:inputBookInfo,
     pageIndex,
     pageAnchor,
     pageContext:readerState.context,
@@ -3479,7 +3559,7 @@ function saveReadingSession(isOpen=viewerOverlay.classList.contains('active')){
 }
 
 inputText.addEventListener('input',()=>{
-  inputFileName='';inputBookChapters=[];
+  inputFileName='';inputBookChapters=[];inputBookInfo=null;
   updateInputCharacterCount();
   userEditedAfterRestore=true;
   scheduleReadingSessionSave(false,180);
@@ -4393,6 +4473,7 @@ pageJumpInput.addEventListener('keydown',e=>{
 $('#chooseTxtBtn').onclick=()=>txtFileInput.click();
 txtFileInput.addEventListener('change',async()=>{
   const file=txtFileInput.files?.[0];if(!file)return;
+  window.readerLibrary?.showCompose('책 추가');
   const button=$('#chooseTxtBtn');button.disabled=true;openViewerBtn.disabled=true;
   setStatus('파일을 읽는 중…');
   try{await readerReady;await loadReaderFile(file);}
@@ -4424,6 +4505,7 @@ async function openViewer(){
   fullText=text;
   $('#viewerSettings').classList.remove('open');
   await readerDisplay(record,generation);
+  if(generation===readerState.generation)window.readerLibrary?.onReaderOpen();
 }
 
 function closeViewer(){
@@ -4447,6 +4529,7 @@ function closeViewer(){
   viewerOverlay.classList.remove('active');readerSetLoading(false);
   $('#viewerSettings').classList.remove('open');
   flushReadingSessionSave(false);
+  window.readerLibrary?.refreshIfHome();
 }
 
 async function openRecentBook(id){
@@ -4463,7 +4546,7 @@ async function openRecentBook(id){
     const openText=unpacked.hasInsights?unpacked.body:bookRecord.text;
     if(unpacked.hasInsights)await window.ReaderInsightsData.save(openText,unpacked.metadata);
     inputText.value=openText;fullText=openText;
-    inputFileName=meta.fileName||'';inputBookChapters=meta.chapters||[];
+    inputFileName=meta.fileName||'';inputBookChapters=meta.chapters||[];inputBookInfo={bookTitle:meta.bookTitle||'',bookAuthor:meta.bookAuthor||'',cover:meta.cover||''};
     updateInputCharacterCount();
     hideRecentHistory();setStatus('');$('#viewerSettings').classList.remove('open');
     viewerOverlay.classList.add('active');
@@ -4587,7 +4670,7 @@ function applyReadingRecordToInput(reading){
   if(!reading||typeof reading.text!=='string')return;
   restoredSessionUpdatedAt=Math.max(restoredSessionUpdatedAt,Number(reading.updatedAt)||0);
   if(inputText.value!==reading.text)inputText.value=reading.text;
-  inputFileName=reading.fileName||'';inputBookChapters=reading.chapters||[];
+  inputFileName=reading.fileName||'';inputBookChapters=reading.chapters||[];inputBookInfo=reading.bookInfo||null;
   updateInputCharacterCount();
 }
 
@@ -4639,6 +4722,7 @@ if(syncReading){
 <script src="./reader-insights-nav.js?v=11" defer></script>
 <script src="./reader-pwa.js?v=4" defer></script>
 <script src="./reader-speech.js?v=22" defer></script>
+<script src="./reader-library.js?v=1" defer></script>
 </body>
 </html>
 

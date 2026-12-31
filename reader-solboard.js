@@ -196,5 +196,5 @@ function init(){
  addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{setupMode();if(state.enabled&&state.drawn&&!viewManual)fit();},100);});
  setupMode();refreshList();
 }
-window.readerBoard={init,prepare,render,refreshAppearance(){if(state.enabled&&state.drawn)draw(state.drawn,true);},close(){++openTicket;state.enabled=false;state.id=null;state.source=null;state.data=null;state.boards=[];state.mapped=null;setupMode();if($('readerBoardDialog').open)$('readerBoardDialog').close();globalThis.CSS?.highlights?.delete('solboard-source');},state,mapBoards};
+window.readerBoard={init,prepare,render,async registeredIds(){const d=await db();return new Promise((resolve,reject)=>{const r=d.transaction("boards").objectStore("boards").getAllKeys();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});},refreshAppearance(){if(state.enabled&&state.drawn)draw(state.drawn,true);},close(){++openTicket;state.enabled=false;state.id=null;state.source=null;state.data=null;state.boards=[];state.mapped=null;setupMode();if($('readerBoardDialog').open)$('readerBoardDialog').close();globalThis.CSS?.highlights?.delete('solboard-source');},state,mapBoards};
 })();
