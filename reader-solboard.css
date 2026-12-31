@@ -55,3 +55,59 @@
  #book>.bookhead>.book-actions{grid-column:1/-1;grid-row:2;justify-content:flex-end}
 }
 .rb-ref::after{left:-.25rem;bottom:.85rem}
+
+/* Independent board palette, used by the actual board and appearance preview. */
+:is(#readerBoardPanel,.ra-board-preview){
+ background-color:var(--ra-board-bg,#172635);
+ background-image:var(--ra-board-image,none);
+ background-size:var(--ra-board-image-size,auto);
+ background-repeat:var(--ra-board-image-repeat,no-repeat);
+ background-position:center;
+ color:var(--ra-board-ink,#e6edf4);
+ font-family:var(--ra-board-font,Arial,"Malgun Gothic",sans-serif);
+ isolation:isolate;
+}
+#readerBoardPanel button,#readerBoardPanel select,.rb-preview-button{
+ background:var(--ra-board-button,#263a4c);color:var(--ra-board-button-ink,#edf3f9);
+ border-color:var(--ra-board-border,#526779);font-family:inherit;
+ font-size:var(--ra-board-header-size,12px);
+}
+#readerBoardPanel button[aria-pressed=true],.rb-preview-button.rb-preview-active{background:var(--ra-board-button-active,#c6d5e3);color:var(--ra-board-button-active-ink,#182838)}
+.rb-head,.rb-preview-header{background:var(--ra-board-header,#172635);border-bottom-color:var(--ra-board-border,#526779)}
+#readerBoardKind,#readerBoardEmpty,#readerBoardDetail{color:var(--ra-board-ink,#e6edf4)}
+#readerBoardDetail{border-top-color:var(--ra-board-border,#526779)}
+#readerBoardTitle,.rb-preview-header strong{font-size:var(--ra-board-title-size,17px)}
+#readerBoardDivider{background:var(--ra-board-divider,#7f92a2)}
+#readerBoardGraph g[data-node]:focus rect,#readerBoardGraph g[data-node].rb-focused rect{stroke:var(--ra-board-focus,#f3ce74);stroke-width:3}
+.rb-ref::after,.rb-preview-marker{color:var(--ra-board-marker-ink,#f1f6fc);background:var(--ra-board-marker,#365e81);font-size:var(--ra-board-marker-size,10px)}
+.rb-ref.rb-current::after{background:var(--ra-board-marker-active,#9c5a28)}
+::highlight(solboard-source){background:var(--ra-board-highlight,#b8d9ed);color:var(--ra-board-highlight-ink,#132b40)}
+.rb-card{fill:var(--ra-board-card,#263c50);stroke:var(--ra-board-card-border,#849fb7);stroke-width:var(--ra-board-card-stroke,1.5px);rx:var(--ra-board-radius,7px)}
+.rb-card.rb-root{fill:var(--ra-board-root,#34516a)}
+.rb-node-text{fill:var(--ra-board-card-ink,#eef4fa);font-family:var(--ra-board-font,Arial,"Malgun Gothic",sans-serif);font-size:var(--ra-board-font-size,18px)}
+.rb-edge{stroke:var(--ra-board-edge,#a7bdd1);stroke-width:var(--ra-board-edge-width,2px)}
+.rb-arrow{fill:var(--ra-board-edge,#a7bdd1)}
+.rb-relation{fill:var(--ra-board-edge-ink,#d2dfe9);stroke:var(--ra-board-bg,#172635);stroke-width:5;paint-order:stroke;font-family:var(--ra-board-font,Arial,"Malgun Gothic",sans-serif);font-size:var(--ra-board-edge-size,14px)}
+/* Grit layers stay behind the controls and are separate from the text surface. */
+:root[data-reader-board-texture=concrete]{--ra-board-texture:url("./reader-textures/concrete.webp");--ra-board-brightness:.69;--ra-board-contrast:1.85}
+:root[data-reader-board-texture=plaster]{--ra-board-texture:url("./reader-textures/plaster.webp");--ra-board-brightness:.64;--ra-board-contrast:2.4}
+:root[data-reader-board-texture=patina]{--ra-board-texture:url("./reader-textures/patina.webp");--ra-board-brightness:.75;--ra-board-contrast:1.85}
+:is(#readerBoardPanel,.ra-board-preview)::before,:is(#readerBoardPanel,.ra-board-preview)::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit}
+:root[data-reader-board-texture]:not([data-reader-board-texture=none]) :is(#readerBoardPanel,.ra-board-preview)::before{
+ background:var(--ra-board-texture) center/cover no-repeat;filter:grayscale(1) brightness(var(--ra-board-brightness)) contrast(var(--ra-board-contrast));mix-blend-mode:hard-light;opacity:var(--ra-board-texture-opacity,0)
+}
+:is(#readerBoardPanel,.ra-board-preview)::after{background:url("./reader-textures/grain.webp") center/900px repeat;filter:grayscale(1);mix-blend-mode:soft-light;opacity:var(--ra-board-grain-opacity,0)}
+/* Settings preview reuses actual graph classes; labels are not fake controls. */
+.ra-board-preview{position:relative;overflow:hidden;margin:8px 0 12px;border:1px solid var(--line);border-radius:6px}
+.rb-preview-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-bottom:1px solid var(--ra-board-border,#526779)}
+.rb-preview-button{display:inline-block;padding:4px 7px;border:1px solid;border-color:var(--ra-board-border,#526779);border-radius:5px}
+.ra-board-preview svg{display:block;width:100%;height:230px;min-height:160px}
+.rb-preview-source{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px}
+.rb-preview-marker{padding:1px 4px;border-radius:3px}
+.rb-preview-highlight{background:var(--ra-board-highlight,#b8d9ed);color:var(--ra-board-highlight-ink,#132b40);padding:2px 5px}
+.ra-board-colors{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px 16px}
+.ra-board-color{display:flex;flex-direction:column!important;align-items:stretch!important;gap:3px!important}
+.ra-board-color span{display:flex;align-items:center;gap:4px}
+.ra-board-color input[type=color]{flex:0 0 44px;width:44px;height:31px;padding:2px}
+.ra-board-color input[type=text]{flex:1;min-width:0;max-width:112px;font:12px/1.4 monospace;text-transform:uppercase}
+.ra-board-color input[aria-invalid=true]{outline:2px solid #c43c36}

@@ -1,7 +1,7 @@
 name: SOLBoard web integration
 on:
   push:
-    branches: ['feature/solboard-integration']
+    branches: ['feature/solboard-integration', 'feature/solboard-appearance']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/solboard-core.cjs
       - run: node tests/solboard-integration.cjs
+      - run: node tests/solboard-appearance.cjs
       - name: Compare existing reader regressions against unchanged baseline
         run: |
           git worktree add --detach "$RUNNER_TEMP/reader-baseline" be1f231719a47ee1c8da1832dd2c96f7df5f3625
