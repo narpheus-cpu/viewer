@@ -27,6 +27,7 @@ const types={'.js':'application/javascript','.css':'text/css','.html':'text/html
   await page.waitForFunction(()=>readerBoard.state.boards.length===7&&!restoreInProgress&&readerState.layout===getLayoutSignature(),{},{timeout:30000}).catch(async e=>{console.log('import diagnostics',await page.evaluate(()=>({state:readerBoard.state.boards.length,msg:document.getElementById('readerBoardMessage').textContent,canonical:readerCanonical().slice(0,150),errors:document.getElementById('readerBoardEmpty').textContent,layout:readerState.layout,expected:getLayoutSignature(),restoring:restoreInProgress})));throw e;});
   assert.equal(await page.locator('#readerBoardPanel').isVisible(),true);assert.equal(await page.evaluate(()=>visiblePageCount()),1);
   assert.equal(await page.evaluate(()=>readerBoard.state.mapped.items[0].position),await page.evaluate(()=>readerCanonical().indexOf('출발점')));
+  assert.equal(await page.locator('#readerBoardGraph').isVisible(),true);
   assert.ok(await page.locator('#readerBoardGraph [data-node]').count()===3);
   assert.ok(await page.locator('#readerBoardGraph [data-from]').count()===2);
   assert.equal(await page.evaluate(()=>readerBoard.state.mapped.items[2].mark),await page.evaluate(()=>readerCanonical().indexOf('첫 챕터의 마지막 문장이다.')+'첫 챕터의 마지막 문장이다.'.length));

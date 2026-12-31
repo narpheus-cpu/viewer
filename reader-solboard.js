@@ -87,10 +87,10 @@ function focusSource(b){
 }
 function render(force=false){
  if(!state.data||state.source!==fullText||!pages.length){removeMarkers();refreshButtons([]);draw(null);return;}
- let items;try{items=mapped();}catch(e){message(e.message,true);$('readerBoardEmpty').textContent=e.message;$('readerBoardEmpty').hidden=false;$('readerBoardGraph').hidden=true;return;}
+ let items;try{items=mapped();}catch(e){message(e.message,true);$('readerBoardEmpty').textContent=e.message;$('readerBoardEmpty').hidden=false;$('readerBoardGraph').setAttribute('hidden','');return;}
  const z=pageAnchors[pageIndex+visiblePageCount()]??readerCanonical().length+1;
  if(!state.pin){let next=-1;for(let i=0;i<items.length;i++){if(items[i].trigger<z)next=i;else break;}state.index=next;}
- refreshButtons(items);insertMarkers(items);focusSource(state.enabled&&state.focus===state.index?items[state.index]:null);
+ refreshButtons(items);insertMarkers(items);focusSource(state.focus===state.index&&(state.enabled||matchMedia('(max-width:1023px)').matches)?items[state.index]:null);
  if(state.enabled&&(force||state.drawn!==items[state.index]))draw(items[state.index]);
 }
 function select(i,pin=false){if(!Number.isInteger(i)||!state.boards[i])return;state.index=i;state.pin=pin;state.focus=null;render(true);}
@@ -105,7 +105,7 @@ function renderReader(){window.readerBoardRenderOriginal();}
 function svgTransform(){if(g)g.setAttribute('transform',`translate(${ox} ${oy}) scale(${zoom})`);}
 function fit(){if(!g||!base)return;zoom=1;ox=oy=0;svgTransform();}
 function draw(b){
- state.drawn=b;const svg=$('readerBoardGraph');svg.replaceChildren();$('readerBoardDetail').textContent='';$('readerBoardEmpty').hidden=!!b;svg.hidden=!b;if(!b){$('readerBoardEmpty').textContent=state.data?'현재 구간에 연결된 판서가 없습니다.':'판서 JSON을 등록해 주세요.';return;}
+ state.drawn=b;const svg=$('readerBoardGraph');svg.replaceChildren();$('readerBoardDetail').textContent='';$('readerBoardEmpty').hidden=!!b;svg.toggleAttribute('hidden',!b);if(!b){$('readerBoardEmpty').textContent=state.data?'현재 구간에 연결된 판서가 없습니다.':'판서 JSON을 등록해 주세요.';return;}
  const plan=C.viewPlan(b),cw=210,fs=18,lh=25,pad=14,metrics=new Map();
  for(const n of b.nodes){const chars=Array.from(n.label),lines=[];while(chars.length)lines.push(chars.splice(0,10).join(''));metrics.set(n.id,{lines,hh:Math.max(30,(lines.length*lh+pad*2)/2)});}
  const maxH=Math.max(...Array.from(metrics.values(),v=>v.hh*2));layout=C.layeredLayout(b,plan,cw,maxH);const map=layout.map;
