@@ -1,5 +1,5 @@
 /* The library is independent of the reader's page and board appearance. */
-.library-home{
+.app.library-home{
   --lib-bg:#f2f1ed;--lib-paper:#fffefa;--lib-ink:#252629;--lib-accent:#25364b;--lib-line:#d5d6d8;
   --lib-muted:color-mix(in srgb,var(--lib-ink) 66%,var(--lib-bg));
   --lib-texture:none;--lib-strength:0;
@@ -86,7 +86,7 @@
 .library-empty strong{color:var(--lib-ink);display:block;font-size:17px;font-weight:700;margin-bottom:7px}
 .library-empty button{margin-top:12px}
 .library-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--lib-line);margin-top:36px;padding:14px 0;color:var(--lib-muted);font-size:11px;flex-wrap:wrap}
-.library-footer .reader-app-actions{margin:0;justify-content:flex-end}
+.library-footer .reader-app-actions{margin:0;justify-content:flex-end;max-width:100%}
 .library-footer #readerInstallApp{border:0;background:transparent;color:var(--lib-muted);font-size:11px;min-height:30px;padding:4px 0}
 .library-compose{margin-bottom:25px;padding:18px 20px;border:1px solid var(--lib-line);background:var(--lib-paper);border-radius:12px}
 .library-compose .library-section-head{margin-bottom:10px}

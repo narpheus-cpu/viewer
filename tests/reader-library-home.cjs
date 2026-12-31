@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright'),JSZip=require('jszip');
 const url=pathToFileURL(path.resolve(__dirname,'../index.html')).href;
-async function epub(){
+async function epub(coverBytes){
  const z=new JSZip();
  z.file('META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>');
  z.file('OPS/book.opf','<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>읽기의 기술</dc:title><dc:creator>테스트 작가</dc:creator></metadata><manifest><item id="text" href="text.xhtml" media-type="application/xhtml+xml"/><item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/></manifest><spine><itemref idref="text"/></spine></package>');
  z.file('OPS/text.xhtml','<html><body><h1>독서의 즐거움</h1><p>'+('독서의 즐거움과 생각을 연결합니다. '.repeat(200))+'</p></body></html>');
- z.file('OPS/cover.png',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1UAAAAASUVORK5CYII=','base64'));
+ z.file('OPS/cover.png',coverBytes);
  return z.generateAsync({type:'nodebuffer'});
 }
 (async()=>{
@@ -38,7 +38,8 @@ async function epub(){
   await page.locator('#libraryResumeBody .library-read').click();await page.waitForFunction(()=>!restoreInProgress&&viewerOverlay.classList.contains('active'));
   assert.equal(await page.evaluate(()=>readerAnchor()),anchor);
   await page.evaluate(()=>closeViewer());
-  await page.locator('#txtFileInput').setInputFiles({name:'metadata.epub',mimeType:'application/epub+zip',buffer:await epub()});
+  const coverBytes=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=240;c.height=348;const g=c.getContext('2d');g.fillStyle='#9b694a';g.fillRect(0,0,240,348);g.fillStyle='#f1dfb8';g.fillRect(15,16,210,316);g.fillStyle='#463d32';g.font='bold 28px serif';g.textAlign='center';g.fillText('읽기의',120,105);g.fillText('기술',120,143);g.fillRect(40,179,160,2);g.font='16px sans-serif';g.fillText('테스트 작가',120,265);return c.toDataURL('image/png').split(',')[1];}),'base64');
+  await page.locator('#txtFileInput').setInputFiles({name:'metadata.epub',mimeType:'application/epub+zip',buffer:await epub(coverBytes)});
   await page.waitForFunction(()=>!openViewerBtn.disabled&&inputText.value.includes('독서의 즐거움'));
   await page.locator('#openViewerBtn').click();await page.waitForFunction(()=>!restoreInProgress&&viewerOverlay.classList.contains('active'));
   await page.evaluate(()=>closeViewer());await page.waitForFunction(()=>document.querySelectorAll('#libraryShelf .library-book').length===2);
@@ -59,6 +60,9 @@ async function epub(){
   await page.locator('#librarySettingsBtn').click();await page.locator('#libraryReset').click();await page.locator('#libraryCloseSettings').click();
   await page.locator('#libraryGridBtn').click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.equal(await page.locator('#readerLibraryHome').evaluate(e=>getComputedStyle(e).display),'block');
+  assert.ok(await page.evaluate(()=>document.querySelector('.library-content').getBoundingClientRect().top>=document.querySelector('.library-header').getBoundingClientRect().bottom));
+  assert.ok(await page.locator('.library-header').evaluate(e=>e.getBoundingClientRect().width>=innerWidth-2));
   await page.screenshot({path:`test-results/library-${width}.png`,fullPage:true});
   await page.locator('#libraryTextBtn').click();assert.ok(await page.locator('#inputText').isVisible());
   await page.locator('#libraryCloseCompose').click();await page.locator('#recentHistoryBtn').click();
