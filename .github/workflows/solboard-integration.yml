@@ -1,7 +1,7 @@
 name: SOLBoard web integration
 on:
   push:
-    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors', 'feature/board-header-transparency', 'fix/board-header-visible-transparency', 'fix/board-header-overlay-canvas', 'feature/reader-library-home']
+    branches: ['feature/solboard-integration', 'feature/solboard-appearance', 'fix/solboard-chapter-anchors', 'feature/board-header-transparency', 'fix/board-header-visible-transparency', 'fix/board-header-overlay-canvas', 'feature/reader-library-home', 'feature/library-book-tools']
   workflow_dispatch:
 permissions:
   contents: read
