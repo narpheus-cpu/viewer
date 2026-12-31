@@ -1,13 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright');
 const C=require('../reader-solboard-core.js');
 const chapter1='[첫째]\n\n**출발점**은 명확하다. 첫 문장은 개념을 설명한다.\n\n'+('추가 설명은 독서 페이지를 충분히 길게 만든다. '.repeat(180))+'\n\n두 번째 소챕터의 시작이다. 다른 논점을 설명한다.\n\n첫 챕터의 마지막 문장이다.';
-const chapter2='[둘째]\n\n동일한 문장은 반복된다.\n\n둘째 장의 마지막이다.';
+const chapter2='[둘째 이야기’]\n\n동일한 문장은 반복된다.\n\n둘째 장의 마지막이다.';
 const chapter3='[셋째]\n\n동일한 문장은 반복된다.\n\n셋째 장의 마지막이다.';
 const source=[chapter1,chapter2,chapter3].join('\n\n');
 const graph={nodes:[{id:'a',label:'핵심 개념',note:'개념 설명 테스트'},{id:'b',label:'관계'},{id:'c',label:'결론'}],edges:[{from:'a',to:'b',label:'원인'},{from:'b',to:'c',label:'결과'}]};
 const sub=(chapterIndex,chapter,subchapterIndex,anchor,title)=>({kind:'subchapterSummary',chapterIndex,chapter,subchapterIndex,subchapterType:'inferred',anchor,title,...graph});
 const sum=(chapterIndex,chapter)=>({kind:'chapterSummary',chapterIndex,chapter,title:chapter+' 종합',...graph});
-const data={version:3,boards:[sub(1,'첫째',1,'**출발점**은 명확하다.','첫째 개요'),sub(1,'첫째',2,'두 번째 소챕터의 시작이다.','두 번째 구획'),sum(1,'첫째'),sub(2,'둘째',1,'동일한 문장은 반복된다.','둘째 개요'),sum(2,'둘째'),sub(3,'셋째',1,'동일한 문장은 반복된다.','셋째 개요'),sum(3,'셋째')]};
+const data={version:3,boards:[sub(1,'첫째',1,'**출발점**은 명확하다.','첫째 개요'),sub(1,'첫째',2,'두 번째 소챕터의 시작이다.','두 번째 구획'),sum(1,'첫째'),sub(2,'둘째 ‘이야기’',1,'동일한 문장은 반복된다.','둘째 개요'),sum(2,'둘째 ‘이야기’'),sub(3,'셋째',1,'동일한 문장은 반복된다.','셋째 개요'),sum(3,'셋째')]};
 assert.equal(C.validate(structuredClone(data),source).length,7);
 assert.throws(()=>C.validate({...data,boards:data.boards.slice(0,-1).map(b=>structuredClone(b))},source),/종합 판서 누락/);
 assert.throws(()=>C.validate({version:1,boards:[{title:'실패',anchor:'동일한 문장은 반복된다.',...graph}]},source),/중복/);
