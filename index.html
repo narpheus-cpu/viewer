@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="./reader-appearance.css?v=3">
 <script src="./reader-appearance.js?v=7"></script>
 <link rel="stylesheet" href="./reader-solboard.css?v=6">
-<link rel="stylesheet" href="./reader-library.css?v=1">
+<link rel="stylesheet" href="./reader-library.css?v=2">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#202020">
@@ -2839,8 +2839,23 @@ function setupReaderTools(){
     <label>강조색 <input id="libraryAccent" type="color"></label>
     <label>배경 질감 <select id="libraryTexture"><option value="none">없음</option><option value="grain">필름 그레인</option><option value="plaster">오래된 종이</option><option value="concrete">석재</option><option value="patina">빈티지 페인트</option></select></label>
     <label>질감 강도 <input id="libraryTextureStrength" type="range" min="0" max="100" step="1"><output id="libraryTextureValue"></output></label>
+    <label>표지 글꼴 <select id="libraryCoverFont"><option value="default">기본 글꼴</option><option value="serif">명조체</option><option value="sans">고딕체</option><option value="pretendard">Pretendard</option><option value="georgia">Georgia</option><option value="mono">고정폭 글꼴</option><option value="custom" disabled>사용자 글꼴</option></select></label>
+    <div class="library-font-tools"><button id="libraryUploadCoverFont" type="button">글꼴 업로드</button><button id="libraryRemoveCoverFont" type="button" disabled>등록 글꼴 삭제</button><input type="file" id="libraryCoverFontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden></div>
+    <div class="library-font-status" id="libraryCoverFontStatus" role="status" aria-live="polite">자동 생성 표지의 제목과 저자에 적용</div>
+    <div class="library-font-preview" id="libraryCoverFontPreview" aria-label="표지 글꼴 미리보기"><span>생각의 발견</span><small>김독서</small></div>
   </div>
   <button id="libraryReset" type="button">기본 디자인으로 복원</button>
+</dialog>
+<dialog class="library-settings library-edit-dialog" id="libraryBookEdit" aria-labelledby="libraryBookEditTitle">
+  <form id="libraryBookEditForm">
+    <div class="library-section-head"><h2 id="libraryBookEditTitle">책 정보 수정</h2><button id="libraryBookEditClose" type="button">닫기</button></div>
+    <label for="libraryEditTitle">책 제목</label>
+    <input id="libraryEditTitle" maxlength="400" required autocomplete="off">
+    <label for="libraryEditAuthor">저자명</label>
+    <input id="libraryEditAuthor" maxlength="200" autocomplete="off" placeholder="저자 없음">
+    <div class="library-edit-status" id="libraryBookEditStatus" role="status" aria-live="polite"></div>
+    <div class="library-edit-actions"><button id="libraryBookEditCancel" type="button">취소</button><button id="libraryBookEditSave" type="submit">저장</button></div>
+  </form>
 </dialog>
 
 <div class="recent-overlay" id="recentOverlay" aria-hidden="true">
@@ -3292,8 +3307,12 @@ async function putRecentTextAndMeta(text,meta){
   const db=await openRecentDatabase();
   try{
     const tx=db.transaction([RECENT_TEXT_STORE,RECENT_META_STORE],'readwrite');
-    tx.objectStore(RECENT_TEXT_STORE).put({id:meta.id,text,createdAt:meta.createdAt||Date.now()});
-    tx.objectStore(RECENT_META_STORE).put(meta);
+    const store=tx.objectStore(RECENT_META_STORE),previous=store.get(meta.id);
+    previous.onsuccess=()=>{
+      if(previous.result?.libraryInfo)meta.libraryInfo=previous.result.libraryInfo;
+      tx.objectStore(RECENT_TEXT_STORE).put({id:meta.id,text,createdAt:meta.createdAt||Date.now()});
+      store.put(meta);
+    };
     await transactionDone(tx);
   }finally{db.close();}
 }
@@ -3302,10 +3321,33 @@ async function putRecentMeta(meta){
   if(!meta?.id)return;
   const db=await openRecentDatabase();
   try{
-    const tx=db.transaction(RECENT_META_STORE,'readwrite');
-    tx.objectStore(RECENT_META_STORE).put(meta);
+    const tx=db.transaction(RECENT_META_STORE,'readwrite'),store=tx.objectStore(RECENT_META_STORE),previous=store.get(meta.id);
+    previous.onsuccess=()=>{
+      // A delayed position save must not re-create a book removed from the shelf.
+      if(!previous.result)return;
+      if(previous.result.libraryInfo)meta.libraryInfo=previous.result.libraryInfo;
+      store.put(meta);
+    };
     await transactionDone(tx);
   }finally{db.close();}
+}
+
+// Change only the display metadata; book id, body, original EPUB metadata and position stay intact.
+async function updateRecentLibraryInfo(id,title,author){
+  const info={title:String(title).trim().slice(0,400),author:String(author).trim().slice(0,200)};
+  if(!info.title)throw Error('책 제목을 입력해 주세요.');
+  const db=await openRecentDatabase();let found=false;
+  try{
+    const tx=db.transaction(RECENT_META_STORE,'readwrite'),store=tx.objectStore(RECENT_META_STORE),request=store.get(id);
+    request.onsuccess=()=>{
+      if(!request.result)return;
+      found=true;store.put({...request.result,libraryInfo:info});
+    };
+    await transactionDone(tx);
+  }finally{db.close();}
+  if(!found)throw Error('해당 책이 서재에 없습니다.');
+  if(activeRecentId===id&&activeRecentMeta)activeRecentMeta.libraryInfo=info;
+  return info;
 }
 
 async function deleteRecentById(id){
@@ -3361,6 +3403,7 @@ async function upsertRecentText(text,{resetPosition=true,fileName}={}){
     title:makeRecentTitle(text),
     bookTitle:inputBookInfo?.bookTitle||existing?.bookTitle||'',
     bookAuthor:inputBookInfo?.bookAuthor||existing?.bookAuthor||'',
+    ...(existing?.libraryInfo?{libraryInfo:existing.libraryInfo}:{}),
     cover:inputBookInfo?.cover||existing?.cover||'',
     progress:resetPosition?0:(existing?.progress??null),
     chapters:inputBookChapters,
@@ -3449,7 +3492,7 @@ async function renderRecentHistory(){
       main.tabIndex=0;
       const title=document.createElement('div');
       title.className='recent-title';
-      title.textContent=meta.title||'제목 없는 텍스트';
+      title.textContent=meta.libraryInfo?.title||meta.bookTitle||meta.title||'제목 없는 텍스트';
       const sub=document.createElement('div');
       sub.className='recent-meta';
       sub.textContent=`${formatRecentTime(meta.updatedAt)} · ${formatTextLength(meta.length)} · ${Math.max(1,(Number(meta.pageIndex)||0)+1)}쪽에서 읽음`;
@@ -4722,7 +4765,7 @@ if(syncReading){
 <script src="./reader-insights-nav.js?v=11" defer></script>
 <script src="./reader-pwa.js?v=4" defer></script>
 <script src="./reader-speech.js?v=22" defer></script>
-<script src="./reader-library.js?v=1" defer></script>
+<script src="./reader-library.js?v=2" defer></script>
 </body>
 </html>
 

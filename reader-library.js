@@ -3,8 +3,11 @@
 'use strict';
 const $=id=>document.getElementById(id),root=$('readerLibraryHome');
 if(!root)return;
-const defaults={bg:'#f2f1ed',paper:'#fffefa',ink:'#252629',accent:'#25364b',texture:'none',strength:0,view:'grid',sort:'recent',compose:null};
+const defaults={bg:'#f2f1ed',paper:'#fffefa',ink:'#252629',accent:'#25364b',texture:'none',strength:0,view:'grid',sort:'recent',compose:null,coverFont:'default'};
 const key='ebookReaderLibraryHomeV1',textures=['none','grain','plaster','concrete','patina'];
+const coverFonts={default:'',serif:'"Noto Serif KR", "Batang", serif',sans:'"Noto Sans KR", "Malgun Gothic", sans-serif',pretendard:'Pretendard, "Noto Sans KR", sans-serif',georgia:'Georgia, "Batang", serif',mono:'"D2Coding", Consolas, monospace',custom:'SOLBoardLibraryCover, "Noto Sans KR", sans-serif'};
+let coverFace=null,coverFontName='',fontBusy=true,editingId=null,editBusy=false;
+const deletingIds=new Set();
 let prefs={...defaults},metas=[],boardIds=new Set(),request=0,first=true,composeTouched=false,fileComposePrevious=null;
 try{prefs={...defaults,...JSON.parse(localStorage.getItem(key)||'{}')};}catch{}
 for(const k of ['bg','paper','ink','accent'])if(!/^#[0-9a-f]{6}$/i.test(prefs[k]))prefs[k]=defaults[k];
@@ -12,6 +15,7 @@ if(!textures.includes(prefs.texture))prefs.texture='none';
 prefs.strength=Math.max(0,Math.min(100,Number(prefs.strength)||0));
 if(!['grid','list'].includes(prefs.view))prefs.view='grid';
 if(!['recent','title','added','progress'].includes(prefs.sort))prefs.sort='recent';
+if(!Object.hasOwn(coverFonts,prefs.coverFont))prefs.coverFont='default';
 function save(){try{localStorage.setItem(key,JSON.stringify(prefs));}catch{}}
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;};
 function apply(){
@@ -19,6 +23,7 @@ function apply(){
   root.style.setProperty('--lib-line','color-mix(in srgb, '+prefs.ink+' 16%, '+prefs.bg+')');
   root.style.setProperty('--lib-texture',prefs.texture==='none'?'none':`url("./reader-textures/${prefs.texture}.webp")`);
   root.style.setProperty('--lib-strength',String(prefs.strength/100));
+  applyCoverFont();
 }
 function compose(show,title='텍스트 입력',remember=true){
   $('libraryCompose').hidden=!show;
@@ -40,7 +45,9 @@ function info(m){
     if(split&&!/\d{4}$/.test(split[1].trim())&&(/[가-힣]/.test(split[1])||/\s[-–—]\s/.test(file))){author=author||split[1].trim();title=split[2].trim();}
     else title=file;
   }
-  return {title:title||m.title||'제목 없는 텍스트',author,file};
+  // Empty custom author is intentional; do not infer it again from the filename.
+  const custom=m.libraryInfo;
+  return {title:(typeof custom?.title==='string'&&custom.title.trim())||title||m.title||'제목 없는 텍스트',author:typeof custom?.author==='string'?custom.author:author,file};
 }
 function progress(m){return typeof m.progress==='number'&&Number.isFinite(m.progress)?Math.max(0,Math.min(100,Math.round(m.progress))):null;}
 function position(m){return Math.max(1,(Number(m.pageIndex)||0)+1)+'쪽';}
@@ -92,11 +99,18 @@ function renderShelf(){
   host.replaceChildren();
   if(!rows.length){host.append(el('div','library-empty',q?'검색 결과가 없습니다.':'아직 서재에 책이 없습니다.'));return;}
   for(const m of rows){
-    const data=info(m),button=el('button','library-book');button.type='button';button.dataset.id=m.id;button.title=[data.title,data.author].filter(Boolean).join(' · ');
+    const data=info(m),card=el('article','library-book'),button=el('button','library-book-open');
+    card.dataset.id=m.id;button.type='button';button.title=[data.title,data.author].filter(Boolean).join(' · ');
     button.setAttribute('aria-label',data.title+' 읽기');button.onclick=()=>open(m);
-    const details=el('div','library-book-info');details.append(el('div','library-book-name',data.title));if(data.author)details.append(el('div','library-book-author',data.author));
+    const details=el('div','library-book-info'),author=el('div','library-book-author',data.author);
+    if(!data.author)author.setAttribute('aria-hidden','true');
+    details.append(el('div','library-book-name',data.title),author);
     const section=el('div','library-book-progress'),meta=el('div','library-book-meta');meta.append(el('span',null,progress(m)===null?position(m):progress(m)+'%'));if(boardIds.has(m.id))meta.append(boardBadge());
-    section.append(meta,bar(m));button.append(cover(m),details,section);host.append(button);
+    section.append(meta,bar(m));button.append(cover(m),details,section);
+    const actions=el('div','library-book-actions'),edit=el('button','library-book-edit','수정'),del=el('button','library-book-delete','삭제');
+    edit.type=del.type='button';edit.setAttribute('aria-label',data.title+' 수정');del.setAttribute('aria-label',data.title+' 삭제');
+    edit.onclick=()=>editBook(m);del.onclick=()=>void deleteBook(m);del.disabled=deletingIds.has(m.id);
+    actions.append(edit,del);card.append(button,actions);host.append(card);
   }
 }
 // Use a cursor so large EPUB chapter arrays are not retained by the library UI.
@@ -106,8 +120,8 @@ async function shelfRows(){
     const rows=[],r=db.transaction(RECENT_META_STORE,'readonly').objectStore(RECENT_META_STORE).openCursor();
     r.onerror=()=>reject(r.error);
     r.onsuccess=()=>{const c=r.result;if(!c){resolve(rows.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,RECENT_LIMIT));return;}
-      const {id,title,fileName,bookTitle,bookAuthor,cover,progress,createdAt,updatedAt,pageIndex}=c.value;
-      rows.push({id,title,fileName,bookTitle,bookAuthor,cover,progress,createdAt,updatedAt,pageIndex});c.continue();};
+      const {id,title,fileName,bookTitle,bookAuthor,libraryInfo,cover,progress,createdAt,updatedAt,pageIndex}=c.value;
+      rows.push({id,title,fileName,bookTitle,bookAuthor,libraryInfo,cover,progress,createdAt,updatedAt,pageIndex});c.continue();};
   });}finally{db.close();}
 }
 async function refresh(){
@@ -124,18 +138,109 @@ $('librarySearch').addEventListener('input',renderShelf);
 $('librarySort').value=prefs.sort;
 $('librarySort').onchange=e=>{prefs.sort=e.target.value;save();renderShelf();};
 for(const [id,view] of [['libraryGridBtn','grid'],['libraryListBtn','list']])$(id).onclick=()=>{prefs.view=view;save();renderShelf();};
+const editDialog=$('libraryBookEdit'),editForm=$('libraryBookEditForm');
+function editBook(m){
+  if(editBusy||deletingIds.has(m.id))return;
+  editingId=m.id;const data=info(m);
+  $('libraryEditTitle').value=data.title;$('libraryEditAuthor').value=data.author;$('libraryBookEditStatus').textContent='';
+  editDialog.showModal();$('libraryEditTitle').focus();$('libraryEditTitle').select();
+}
+function closeEdit(){if(!editBusy)editDialog.close();}
+$('libraryBookEditClose').onclick=$('libraryBookEditCancel').onclick=closeEdit;
+editDialog.addEventListener('cancel',e=>{if(editBusy)e.preventDefault();});
+editDialog.addEventListener('close',()=>{editingId=null;});
+editForm.onsubmit=async e=>{
+  e.preventDefault();if(editBusy||!editingId)return;
+  const id=editingId,title=$('libraryEditTitle').value.trim(),author=$('libraryEditAuthor').value.trim();
+  if(!title){$('libraryBookEditStatus').textContent='책 제목을 입력해 주세요.';$('libraryEditTitle').focus();return;}
+  editBusy=true;$('libraryBookEditSave').disabled=true;$('libraryBookEditCancel').disabled=true;$('libraryBookEditClose').disabled=true;
+  try{await updateRecentLibraryInfo(id,title,author);await refresh();editDialog.close();const card=[...$('libraryShelf').querySelectorAll('.library-book')].find(el=>el.dataset.id===id);(card?.querySelector('.library-book-edit')||$('librarySearch')).focus();}
+  catch(error){$('libraryBookEditStatus').textContent=error.message||'책 정보를 저장하지 못했습니다.';}
+  finally{editBusy=false;$('libraryBookEditSave').disabled=false;$('libraryBookEditCancel').disabled=false;$('libraryBookEditClose').disabled=false;}
+};
+async function deleteBook(m){
+  if(deletingIds.has(m.id)||!confirm('「'+info(m).title+'」을(를) 서재에서 삭제할까요?\n서재에 저장된 본문과 독서 위치가 삭제됩니다. 판서 JSON은 유지됩니다.'))return;
+  deletingIds.add(m.id);renderShelf();
+  try{await deleteRecentById(m.id);await refresh();}
+  catch(error){setStatus(error.message||'책을 삭제하지 못했습니다.',true);}
+  finally{deletingIds.delete(m.id);renderShelf();}
+}
+// Keep the cover font separate from reader/board font settings. Reuse the existing
+// appearance asset store with a dedicated key, without changing its schema.
+async function fontAsset(operation,value){
+  const db=await new Promise((resolve,reject)=>{
+    const r=indexedDB.open('ebookReaderAppearanceAssets',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('files');
+    r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+  });
+  try{return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('files',operation==='get'?'readonly':'readwrite'),store=tx.objectStore('files');
+    const r=operation==='put'?store.put(value,'library-cover-font'):store[operation]('library-cover-font');
+    tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error('글꼴 저장소 오류'));
+  });}finally{db.close();}
+}
+function applyCoverFont(){
+  const family=prefs.coverFont==='custom'&&!coverFace?'':coverFonts[prefs.coverFont]||'';
+  for(const node of [root,$('libraryCoverFontPreview')]){
+    if(!node)continue;
+    if(family)node.style.setProperty('--lib-cover-font',family);else node.style.removeProperty('--lib-cover-font');
+  }
+}
+function syncFontControls(message){
+  const select=$('libraryCoverFont'),custom=select.querySelector('option[value="custom"]');
+  custom.disabled=!coverFace;custom.textContent=coverFontName?'사용자 · '+coverFontName:'사용자 글꼴';
+  select.value=prefs.coverFont;select.disabled=fontBusy;
+  $('libraryUploadCoverFont').disabled=fontBusy;$('libraryRemoveCoverFont').disabled=fontBusy||!coverFace;
+  $('libraryCoverFontStatus').textContent=message||(coverFace?'등록 글꼴: '+coverFontName:'자동 생성 표지의 제목과 저자에 적용');
+}
+async function makeCoverFace(file){
+  if(!file||!file.size||file.size>25*1024*1024||!/\.(ttf|otf|woff2?)$/i.test(file.name||''))throw Error('25MB 이하의 TTF, OTF, WOFF, WOFF2 글꼴을 선택해 주세요.');
+  return new FontFace('SOLBoardLibraryCover',await file.arrayBuffer()).load();
+}
+function installCoverFace(face,name){
+  if(coverFace)document.fonts.delete(coverFace);
+  coverFace=face;coverFontName=name;document.fonts.add(face);
+}
+async function restoreCoverFont(){
+  let message='';
+  try{
+    const file=await fontAsset('get');
+    if(file)installCoverFace(await makeCoverFace(file),file.name);
+    if(prefs.coverFont==='custom'&&!coverFace){prefs.coverFont='default';save();}
+  }catch{if(prefs.coverFont==='custom')prefs.coverFont='default';message='저장된 글꼴을 불러오지 못했습니다.';}
+  finally{fontBusy=false;applyCoverFont();syncFontControls(message);}
+}
+$('libraryCoverFont').onchange=e=>{if(fontBusy)return;prefs.coverFont=e.target.value;applyCoverFont();save();};
+$('libraryUploadCoverFont').onclick=()=>$('libraryCoverFontFile').click();
+$('libraryCoverFontFile').onchange=async e=>{
+  const file=e.target.files?.[0];e.target.value='';if(!file||fontBusy)return;
+  fontBusy=true;syncFontControls('글꼴을 확인하는 중…');let message='';
+  try{
+    const face=await makeCoverFace(file);await fontAsset('put',file);installCoverFace(face,file.name);
+    prefs.coverFont='custom';save();applyCoverFont();message='등록 글꼴: '+file.name;
+  }catch(error){message='글꼴을 등록하지 못했습니다. '+(error.message||'');}
+  finally{fontBusy=false;syncFontControls(message);}
+};
+$('libraryRemoveCoverFont').onclick=async()=>{
+  if(fontBusy||!coverFace||!confirm('등록한 표지 글꼴을 삭제할까요?'))return;
+  fontBusy=true;syncFontControls();let message='';
+  try{await fontAsset('delete');document.fonts.delete(coverFace);coverFace=null;coverFontName='';if(prefs.coverFont==='custom')prefs.coverFont='default';save();applyCoverFont();message='등록 글꼴을 삭제했습니다.';}
+  catch(error){message=error.message||'글꼴 삭제 실패';}
+  finally{fontBusy=false;syncFontControls(message);}
+};
 const dlg=$('librarySettings'),colorIds={bg:'libraryBg',paper:'libraryPaper',ink:'libraryInk',accent:'libraryAccent'};
 function syncSettings(){
   for(const [k,id] of Object.entries(colorIds))$(id).value=prefs[k];
   $('libraryTexture').value=prefs.texture;$('libraryTextureStrength').value=prefs.strength;$('libraryTextureValue').textContent=prefs.strength+'%';
+  syncFontControls();
 }
 $('librarySettingsBtn').onclick=()=>{syncSettings();dlg.showModal();};
 $('libraryCloseSettings').onclick=()=>dlg.close();
 for(const [k,id] of Object.entries(colorIds))$(id).oninput=e=>{prefs[k]=e.target.value;apply();save();};
 $('libraryTexture').onchange=e=>{prefs.texture=e.target.value;apply();save();};
 $('libraryTextureStrength').oninput=e=>{prefs.strength=Number(e.target.value);$('libraryTextureValue').textContent=prefs.strength+'%';apply();save();};
-$('libraryReset').onclick=()=>{for(const k of ['bg','paper','ink','accent','texture','strength'])prefs[k]=defaults[k];syncSettings();apply();save();};
-apply();window.readerLibrary={refresh,refreshIfHome,showCompose,onReaderOpen};
+$('libraryReset').onclick=()=>{for(const k of ['bg','paper','ink','accent','texture','strength','coverFont'])prefs[k]=defaults[k];syncSettings();apply();save();};
+apply();syncFontControls();void restoreCoverFont();window.readerLibrary={refresh,refreshIfHome,showCompose,onReaderOpen};
 void readerReady.then(refreshIfHome);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshIfHome();});
 })();
