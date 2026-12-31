@@ -1,0 +1,9 @@
+# SOLBoard integration (web)
+- Existing reader is the host. Normal mode retains its original single/spread page layout, appearance, book storage, and reading position.
+- In the reader, open **판서** and register a SOLBoard JSON for the currently open TXT. Use **판서** to toggle the PC split pane, or switch between text and board on phone-sized screens. The panel's **관리** and reader settings' **판서 JSON 관리** open the same controls; existing V1/V2/V3 files are supported. V3 validates subsection coverage and chapter summaries against the exact TXT. A mismatching file is rejected before replacing the old data.
+- The board database is separate (ebookViewerSOLBoardV1, keyed by existing book ID). Deleting a board does not delete the book/reading history. Original imported JSON can be exported again.
+- Concept graph uses the SOLBoard V0.20 layered graph layout, edge labels, zoom/pan and node selection/notes. Node placement is saved. On desktop drag the separator to change the split; the existing reader reflows around the logical text anchor.
+- Number markers are attached to text coordinates, not page numbers. Summary markers use the validated chapter's ending. The board selector and source button support bidirectional navigation. On phones, close the board to see the text; markers remain accessible.
+- The SOLBoard B-plan prompt is provided unchanged. It expects TXT with standalone bracketed chapter titles; EPUB files with incompatible source structure are not silently matched.
+- Offline service worker includes the three module files. Android asset staging includes the modules so existing packaging does not omit dependencies; no APK is built or published by this branch.
+- Tests: `node tests/solboard-core.cjs`; `npm run test:solboard` (requires Playwright Chromium). The dedicated branch CI also runs reader and chapter-spread regressions. Main/GitHub Pages is deliberately unchanged until the integration is verified.

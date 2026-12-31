@@ -16,6 +16,9 @@ DEPENDENCIES = (
     "reader-insights-data.js",
     "reader-insights.js",
     "reader-insights-nav.js",
+    "reader-solboard-core.js",
+    "reader-solboard.js",
+    "reader-solboard.css",
 )
 
 def stage():

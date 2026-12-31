@@ -3,6 +3,7 @@
 <head>
 <link rel="stylesheet" href="./reader-appearance.css?v=3">
 <script src="./reader-appearance.js?v=3"></script>
+<link rel="stylesheet" href="./reader-solboard.css?v=2">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#202020">
@@ -554,7 +555,10 @@ function readerLazyPendingPage(){const html=pages[pageIndex]||'';if(!html.includ
 async function readerLazyTurn(direction){if(restoreInProgress)return;const target=pageIndex+direction*readerVisiblePageCount();if(target<0||target>=pages.length)return;const html=pages[target],anchor=pageAnchors[target];if(html.includes('data-reader-pending=')){await readerLazyNavigate(anchor,direction<0);return;}pageIndex=target;readerChooseAnchor(anchor);render();}
 async function readerDisplay(record={pageAnchor:0},generation=++readerState.generation){
  readerLazyCancel();
- const started=performance.now();restoreInProgress=true;readerSetLoading(true,'책 구조와 읽던 구간을 준비하는 중…');await new Promise(resolve=>setTimeout(resolve,0));
+ const started=performance.now();restoreInProgress=true;readerSetLoading(true,'책 구조와 읽던 구간을 준비하는 중…');
+ await window.readerBoard?.prepare(activeRecentId,fullText,generation);
+ if(generation!==readerState.generation)return;
+ await new Promise(resolve=>setTimeout(resolve,0));
  try{
   const cached=activeRecentId?await readerBounded(readerReadCache(activeRecentId),2000,'페이지 캐시').catch(()=>null):null;if(generation!==readerState.generation)return;
   readerLazyPreparing=true;try{readerConfigureChapters(record,cached);readerRestoreCountCache(cached);updateViewerCharacterCount();if(readerCacheBodyValid(cached,fullText)){readerState.canonical=cached.canonical;readerState.canonicalSource=fullText;}else if(!(fullText.length>=1000000&&bookChapters.length>=12))readerCanonical();}finally{readerLazyPreparing=false;}
@@ -2801,6 +2805,7 @@ function setupReaderTools(){
       </div>
       <div class="book-actions">
         <button class="secondary" id="openReaderSearch" type="button" title="본문 검색">찾기</button>
+        <button class="secondary" id="readerBoardToggle" type="button" aria-pressed="false" title="SOLBoard 판서">판서</button>
         <button class="secondary" id="toggleViewerSettings" type="button">설정</button>
         <button class="secondary" id="closeViewer" type="button">닫기</button>
       </div>
@@ -2860,6 +2865,7 @@ function setupReaderTools(){
       </div>
 
       <div class="settings-footer">
+        <button type="button" id="readerBoardSettings">판서 JSON 관리</button>
         <button type="button" id="resetViewerSettings">기본값 복원</button>
       </div>
     </div>
@@ -2889,6 +2895,29 @@ function setupReaderTools(){
           <div class="empty">표시할 내용이 없습니다.</div>
         </div>
       </div>
+      <div id="readerBoardDivider" role="separator" tabindex="0" aria-label="본문과 판서 너비 조절" aria-orientation="vertical" aria-valuemin="40" aria-valuemax="72" aria-valuenow="56" hidden></div>
+      <aside id="readerBoardPanel" aria-label="SOLBoard 판서" hidden>
+        <header class="rb-head">
+          <div class="rb-head-row">
+            <button type="button" id="readerBoardMobileBack" hidden>본문</button>
+            <button type="button" id="readerBoardPrev" aria-label="이전 판서">‹</button>
+            <select id="readerBoardSelect" aria-label="판서 목록"></select>
+            <button type="button" id="readerBoardNext" aria-label="다음 판서">›</button>
+            <button type="button" id="readerBoardManage">관리</button>
+          </div>
+          <span id="readerBoardKind"></span><h2 id="readerBoardTitle">판서 없음</h2>
+          <div class="rb-tools">
+            <button type="button" id="readerBoardSource">본문 위치</button>
+            <button type="button" id="readerBoardPin" aria-pressed="false">고정</button>
+            <button type="button" id="readerBoardFit">맞춤</button>
+            <button type="button" id="readerBoardZoomOut" aria-label="축소">−</button>
+            <button type="button" id="readerBoardZoomIn" aria-label="확대">＋</button>
+          </div>
+        </header>
+        <div id="readerBoardEmpty">판서 JSON을 등록해 주세요.</div>
+        <svg id="readerBoardGraph" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="개념 관계 판서" hidden></svg>
+        <div id="readerBoardDetail" aria-live="polite"></div>
+      </aside>
     </div>
     <div class="reader-chapter-page-count" id="chapterPageCount" aria-label="현재 챕터의 현재 페이지 / 전체 페이지">[0 / 0]</div>
     <div class="reader-document-title" id="readerDocumentTitle" aria-label="현재 문서 제목"></div>
@@ -2896,6 +2925,17 @@ function setupReaderTools(){
   </section>
 </div>
 
+<dialog id="readerBoardDialog" aria-labelledby="readerBoardDialogTitle">
+  <h2 id="readerBoardDialogTitle">판서 JSON 관리</h2>
+  <p id="readerBoardSummary"></p>
+  <label>JSON 등록 / 교체 <input type="file" id="readerBoardFile" accept=".json,application/json"></label>
+  <div class="rb-tools"><button type="button" id="readerBoardExport">JSON 다운로드</button><button type="button" id="readerBoardDelete">판서 삭제</button></div>
+  <details><summary>JSON 생성 프롬프트</summary><textarea id="readerBoardPrompt" readonly aria-label="JSON 생성 프롬프트"></textarea><button type="button" id="readerBoardCopy">프롬프트 복사</button></details>
+  <p id="readerBoardMessage" role="status" aria-live="polite"></p>
+  <button type="button" id="readerBoardCloseDialog">닫기</button>
+</dialog>
+<script src="./reader-solboard-core.js?v=1"></script>
+<script src="./reader-solboard.js?v=1"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -4181,6 +4221,7 @@ function render(){
   readerUpdateChapterPageCount();
   readerPaintSearch();readerTimelineDecorate(pageInnerLeft);readerTimelineDecorate(pageInnerRight);
   window.readerSpeech?.render();
+  window.readerBoard?.render();
 
   /* 화면 전환을 먼저 끝내고 저장은 합쳐서 처리해 페이지 넘김을 막지 않는다. */
   if(!restoreInProgress){
@@ -4279,7 +4320,7 @@ function endPageGesture(point,event){
       readerOpenNote(gesture.note);readerNoteIgnoreClickUntil=pageGestureSuppressUntil=performance.now()+800;
       if(event.cancelable)event.preventDefault();return;
     }
-    const rect=pageGestureSurface.getBoundingClientRect();point.x-rect.left<rect.width/2?goPrevPage():goNextPage();return;
+    const rect=(pageGestureSurface.classList.contains('rb-open')?pageInnerLeft.parentElement:pageGestureSurface).getBoundingClientRect();point.x-rect.left<rect.width/2?goPrevPage():goNextPage();return;
   }
   if(Math.abs(dx)>=40&&Math.abs(dx)>=dy*1.35)dx<0?goNextPage():goPrevPage();
 }
@@ -4320,7 +4361,7 @@ pageGestureSurface.addEventListener('click',e=>{
   if(!pages.length||restoreInProgress||settingsPanelIsOpen())return;
   if(!e.target.closest('[data-reader-note],[data-reader-year]')&&e.target.closest('a,button,input,select,textarea,label'))return;
   if(pageGestureSelection())return;
-  const rect=e.currentTarget.getBoundingClientRect();e.clientX-rect.left<rect.width/2?goPrevPage():goNextPage();
+  const rect=(pageGestureSurface.classList.contains('rb-open')?pageInnerLeft.parentElement:e.currentTarget).getBoundingClientRect();e.clientX-rect.left<rect.width/2?goPrevPage():goNextPage();
 });
 
 function jumpToPage(){
@@ -4386,6 +4427,7 @@ async function openViewer(){
 }
 
 function closeViewer(){
+  window.readerBoard?.close();
   window.readerSpeech?.close();
   readerChapterOpenPending=false;
   readerChapterClose();
@@ -4572,6 +4614,8 @@ setupReaderNotes();
 setupReaderChatGPT();
 setupChapterNavigation();
 setupReaderTools();
+window.readerBoardRenderOriginal=render;
+window.readerBoard?.init();
 const syncReading=loadReadingSessionSync();
 if(syncReading){
   applyReadingRecordToInput(syncReading);
