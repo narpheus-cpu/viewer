@@ -73,7 +73,7 @@
  font-size:var(--ra-board-header-size,12px);
 }
 #readerBoardPanel button[aria-pressed=true],.rb-preview-button.rb-preview-active{background:var(--ra-board-button-active,#c6d5e3);color:var(--ra-board-button-active-ink,#182838)}
-.rb-head,.rb-preview-header{background:var(--ra-board-header,#172635);border-bottom-color:var(--ra-board-border,#526779)}
+.rb-head,.rb-preview-header{background:var(--ra-board-header-fill,var(--ra-board-header,#172635));border-bottom-color:var(--ra-board-border,#526779)}
 #readerBoardKind,#readerBoardEmpty,#readerBoardDetail{color:var(--ra-board-ink,#e6edf4)}
 #readerBoardDetail{border-top-color:var(--ra-board-border,#526779)}
 #readerBoardTitle,.rb-preview-header strong{font-size:var(--ra-board-title-size,17px)}
