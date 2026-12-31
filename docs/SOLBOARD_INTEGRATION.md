@@ -7,3 +7,7 @@
 - The SOLBoard B-plan prompt is provided unchanged. It expects TXT with standalone bracketed chapter titles; EPUB files with incompatible source structure are not silently matched.
 - Offline service worker includes the three module files. Android asset staging includes the modules so existing packaging does not omit dependencies; no APK is built or published by this branch.
 - Tests: `node tests/solboard-core.cjs`; `npm run test:solboard` (requires Playwright Chromium). The dedicated branch CI also runs reader and chapter-spread regressions. Main/GitHub Pages is deliberately unchanged until the integration is verified.
+
+### 판서 디자인
+
+설정 → 꾸미기 → 판서 디자인에서 네 가지 색 조합, 요소별 HEX 색상, 질감 및 사용자 배경, 개념 카드의 크기·테두리·여백, 관계선, 글꼴과 크기를 조정할 수 있다. 실제 판서와 미리보기에 즉시 반영된다. 설정은 브라우저 전체에 적용되며 본문 꾸미기와 독립적으로 저장된다. 판서 전용 기본값 복원은 본문 설정이나 책별 판서 JSON을 삭제하지 않는다.

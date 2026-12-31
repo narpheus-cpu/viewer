@@ -23,7 +23,33 @@
     green:['#253a32','#eef5ee','#395447','#eef5ee','#8da799','#b6d4ab','#22382d','plaster'],
     wine:['#402d35','#fff2ed','#5a3d48','#fff2ed','#a98996','#e8b6c3','#402d35','patina']
   };
-  const imageAssets = new Set(['background','barImage']);
+  // Board colours are independent of the reader and toolbar palettes.
+  const boardColors={
+    boardBackground:['판서 배경','#172635','bg'],boardInk:['판서 글자','#e6edf4','ink'],
+    boardHeader:['판서 상단 배경','#172635','header'],boardButton:['버튼 배경','#263a4c','button'],
+    boardButtonInk:['버튼 글자','#edf3f9','button-ink'],boardButtonActive:['선택 버튼 배경','#c6d5e3','button-active'],boardButtonActiveInk:['선택 버튼 글자','#182838','button-active-ink'],boardBorder:['버튼·구분선','#526779','border'],
+    boardCard:['개념 카드 배경','#263c50','card'],boardRoot:['핵심 개념 카드','#34516a','root'],
+    boardCardInk:['카드 글자','#eef4fa','card-ink'],boardCardBorder:['카드 테두리','#849fb7','card-border'],
+    boardEdge:['관계선·화살표','#a7bdd1','edge'],boardEdgeInk:['관계 설명 글자','#d2dfe9','edge-ink'],
+    boardFocus:['선택 강조','#f3ce74','focus'],boardDivider:['본문·판서 구분선','#7f92a2','divider'],
+    boardMarker:['본문 판서 번호 배경','#365e81','marker'],boardMarkerActive:['현재 판서 번호 배경','#9c5a28','marker-active'],
+    boardMarkerInk:['판서 번호 글자','#f1f6fc','marker-ink'],boardHighlight:['원문 강조 배경','#b8d9ed','highlight'],
+    boardHighlightInk:['원문 강조 글자','#132b40','highlight-ink']
+  };
+  const boardThemes={
+    navy:{},
+    paper:{boardBackground:'#f1e9da',boardInk:'#352e27',boardHeader:'#e4d8c3',boardButton:'#fff9ef',boardButtonInk:'#382e26',boardButtonActive:'#78674e',boardButtonActiveInk:'#fff9ef',boardBorder:'#a5967d',boardCard:'#fff9ef',boardRoot:'#ded0b4',boardCardInk:'#382e26',boardCardBorder:'#9d8b6e',boardEdge:'#78674e',boardEdgeInk:'#554631',boardFocus:'#a54b38',boardDivider:'#a5967d'},
+    chalk:{boardBackground:'#203d35',boardInk:'#e9e8d5',boardHeader:'#1b332d',boardButton:'#315348',boardButtonInk:'#f0eddc',boardButtonActive:'#d0d3ad',boardButtonActiveInk:'#203d35',boardBorder:'#759386',boardCard:'#2d4b41',boardRoot:'#48685a',boardCardInk:'#fff7dc',boardCardBorder:'#8aab97',boardEdge:'#d0d3ad',boardEdgeInk:'#e2e7cc',boardFocus:'#e4c36a',boardDivider:'#759386'},
+    retro:{boardBackground:'#35463e',boardInk:'#f1e4c9',boardHeader:'#273b34',boardButton:'#506258',boardButtonInk:'#f6e7c7',boardButtonActive:'#e2c97e',boardButtonActiveInk:'#35463e',boardBorder:'#a19277',boardCard:'#53665b',boardRoot:'#78633e',boardCardInk:'#ffeed0',boardCardBorder:'#b5a585',boardEdge:'#e2c97e',boardEdgeInk:'#f0deaa',boardFocus:'#d9a768',boardDivider:'#a19277'}
+  };
+  const boardNumbers={
+    boardFontSize:['개념 글자 크기',18,10,36],boardEdgeSize:['관계 글자 크기',14,8,26],
+    boardTitleSize:['판서 제목 크기',17,12,30],boardCardWidth:['카드 너비',210,120,380],
+    boardCardPadding:['카드 안쪽 여백',14,4,36],boardRadius:['카드 모서리',7,0,35],
+    boardCardStroke:['카드 테두리 두께',1.5,0,8,.5],boardEdgeWidth:['관계선 두께',2,.5,8,.5],
+    boardHeaderSize:['상단 버튼 글자 크기',12,10,18],boardMarkerSize:['본문 번호 크기',10,8,18]
+  };
+  const imageAssets = new Set(['background','barImage','boardImage']);
   const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
   const put = (name, value) => value ? root.style.setProperty('--ra-'+name,value) : root.style.removeProperty('--ra-'+name);
   function openFiles() {
@@ -51,7 +77,7 @@
     if(activeFonts.has(id))document.fonts.delete(activeFonts.get(id));
     activeFonts.set(id,font);
   }
-  const ready = Promise.allSettled([...imageAssets,...Object.keys(roles)].map(async id => {
+  const ready = Promise.allSettled([...imageAssets,...Object.keys(roles),'board'].map(async id => {
     const file = await asset(id,'get');
     if (file) await loadAsset(id,file);
   })).then(results => {
@@ -84,8 +110,53 @@
     put('bar-radius',Math.min(20,Math.max(0,Number(state.barRadius ?? 5)||0))+'px');
     put('bar-font',fonts[state.barFont]);
   }
+  const clamp=(value,fallback,min,max)=>{const n=value===''||value==null?fallback:Number(value);return Math.max(min,Math.min(max,Number.isFinite(n)?n:fallback));};
+  function boardStyle(){
+    const nums=Object.fromEntries(Object.entries(boardNumbers).map(([key,[,fallback,min,max]])=>[key,clamp(state[key],fallback,min,max)]));
+    const selected=state.boardFont;
+    const fontFamily=selected==='custom'&&activeFonts.has('board')?'ReaderAppearance-board':fonts[selected]||'Arial, "Malgun Gothic", sans-serif';
+    let fontRevision=selected==='custom'&&activeFonts.has('board')?state.boardFontRevision||1:0;
+    if(selected==='uploaded')try{fontRevision=readerState.fontId||0;}catch{}
+    return {...nums,fontFamily,fontRevision};
+  }
+  let boardGeometry='';
+  function applyBoard(){
+    const style=boardStyle();
+    for(const [key,[,fallback,variable]] of Object.entries(boardColors))put('board-'+variable,color(state[key],fallback));
+    for(const [key,value] of Object.entries(style))if(key!=='fontFamily'&&key!=='fontRevision')put('board-'+key.slice(5).replace(/[A-Z]/g,(c,i)=>(i?'-':'')+c.toLowerCase()),value+'px');
+    put('board-font',style.fontFamily);
+    const pattern=state.boardPattern||'none',strength=clamp(state.boardStrength,24,0,100);
+    applyTexture('board',pattern,strength,state.boardGrain??0);
+    let image='none',size='auto',repeat='no-repeat';
+    if(pattern==='image'&&files.has('boardImage')){
+      const tint='color-mix(in srgb,var(--ra-board-bg) '+(100-strength)+'%,transparent)';
+      image='linear-gradient('+tint+','+tint+'),url("'+files.get('boardImage')+'")';
+      size='100% 100%,'+(state.boardImageMode==='tile'?clamp(state.boardTile,120,40,600)+'px auto':'cover');
+      repeat=state.boardImageMode==='tile'?'repeat':'no-repeat';
+    }
+    put('board-image',image);put('board-image-size',size);put('board-image-repeat',repeat);
+    const geometry=JSON.stringify([style.boardFontSize,style.boardEdgeSize,style.boardCardWidth,style.boardCardPadding,style.fontFamily,style.fontRevision]);
+    if(geometry!==boardGeometry){boardGeometry=geometry;window.readerBoard?.refreshAppearance?.();}
+    updateBoardPreview(style);
+  }
+  function updateBoardPreview(style=boardStyle()){
+    const svg=panel?.querySelector('.ra-board-preview svg');if(!svg)return;
+    const w=style.boardCardWidth,fs=style.boardFontSize,edge=style.boardEdgeSize,lh=fs*25/18;
+    const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font=fs+'px '+style.fontFamily;
+    function wrap(label){const lines=[];let line='';for(const ch of Array.from(label)){const value=line+ch;if(line&&(ctx?ctx.measureText(value).width:value.length*fs)>Math.max(fs,w-2*style.boardCardPadding)){lines.push(line);line=ch;}else line=value;}lines.push(line);return lines;}
+    const lineSets=['핵심 개념','관련 개념'].map(wrap);
+    const heights=lineSets.map(lines=>Math.max(60,lines.length*lh+2*style.boardCardPadding));
+    const gap=Math.max(80,edge*3+30),x=40,top=18,second=top+heights[0]+gap;
+    svg.setAttribute('viewBox','0 0 '+(w+80)+' '+(second+heights[1]+20));
+    const cards=svg.querySelectorAll('.rb-card'),labels=svg.querySelectorAll('.rb-node-text');
+    [top,second].forEach((y,i)=>{const card=cards[i],label=labels[i],h=heights[i],lines=lineSets[i];card.setAttribute('x',x);card.setAttribute('y',y);card.setAttribute('width',w);card.setAttribute('height',h);label.replaceChildren();lines.forEach((line,j)=>{const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');t.setAttribute('x',x+w/2);t.setAttribute('y',y+h/2+(j-(lines.length-1)/2)*lh+fs*.34);t.textContent=line;label.append(t);});});
+    const line=svg.querySelector('.rb-edge'),rel=svg.querySelector('.rb-relation');
+    line.setAttribute('d','M'+(x+w/2)+' '+(top+heights[0])+' L'+(x+w/2)+' '+second);
+    rel.setAttribute('x',x+w/2);rel.setAttribute('y',top+heights[0]+gap/2-5);
+  }
   function apply() {
     applyToolbar();
+    applyBoard();
     const headingMode=['line','fill','text','original'].includes(state.headingMode)?state.headingMode:'line';
     root.dataset.readerHeading=headingMode;
     put('heading-ink',color(state.headingInk,''));
@@ -132,11 +203,11 @@
     put('alternate-d',color(state.alternateD,'#8a4c23'));
     root.dataset.readerPalette=String(Math.min(4,Math.max(2,Number(state.palette)||2)));
   }
-  function save(){
+  function save(boardOnly=false){
     apply();
     try{localStorage.setItem(key,JSON.stringify(state));report('');}
     catch{report('꾸미기 설정을 저장하지 못했습니다.');}
-    scheduleRepaginate(0);
+    if(!boardOnly)scheduleRepaginate(0);
   }
   const pairs = {'“':'”','‘':'’','「':'」','『':'』','"':'"',"'":"'",'(':')','（':'）','[':']','〔':'〕','{':'}','【':'】'};
   const openers = /[“‘「『"'（(\[〔{【]/;
@@ -308,10 +379,30 @@
       field('mdSize','크기 (px)','number','','min="8" max="72" placeholder="본문과 동일"')+
       colors('mdInk','글자색','#333333')+colors('mdBackground','배경색','#fff0b3')+'</div></details></div>';
   }
+  function boardOptions(){
+    const palette=Object.entries(boardColors).map(([key,[label,value]])=>'<label class="ra-board-color">'+label+'<span>'+field(key,'','color',value).replace(/^<label>|<\/label>$/g,'')+'<input type="text" data-ra-board-hex="'+key+'" value="'+value+'" aria-label="'+label+' HEX" maxlength="7" spellcheck="false" autocomplete="off"></span></label>').join('');
+    const numberFields=Object.entries(boardNumbers).map(([key,[label,initial,min,max,step=1]])=>field(key,label+' (px)','number',String(initial),'min="'+min+'" max="'+max+'" step="'+step+'"')).join('');
+    return '<div id="ra-panel-board" role="tabpanel" aria-labelledby="ra-tab-board" data-ra-pane="board" hidden>'+
+      '<div class="ra-board-preview" aria-label="판서 디자인 미리보기"><div class="rb-preview-header"><strong>개념의 연결</strong><span class="rb-preview-button rb-preview-active">고정</span></div>'+
+      '<svg role="img" aria-label="핵심 개념에서 관련 개념으로 연결되는 판서 미리보기" viewBox="0 0 290 235"><defs><marker id="rb-preview-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path class="rb-arrow" d="M0 0 L8 4 L0 8"/></marker></defs>'+
+      '<path class="rb-edge" fill="none" marker-end="url(#rb-preview-arrow)"/><text class="rb-relation" text-anchor="middle">관계</text>'+
+      '<rect class="rb-card rb-root"/><rect class="rb-card"/><text class="rb-node-text" text-anchor="middle">핵심 개념</text><text class="rb-node-text" text-anchor="middle">관련 개념</text></svg>'+
+      '<div class="rb-preview-source"><span>본문 연결</span> <span class="rb-preview-marker">1</span><span class="rb-preview-highlight">원문 강조</span></div></div>'+
+      '<div class="ra-fields ra-toolbar-fields"><label>색 조합<select data-ra-board-theme><option value="">직접 설정</option><option value="navy">딥 네이비 · 실버 (기본)</option><option value="paper">오래된 종이</option><option value="chalk">딥그린 칠판</option><option value="retro">뮤트 레트로</option></select></label>'+
+      select('boardPattern','배경 질감',patternOptions)+field('boardStrength','무늬·이미지 진하기','range','24','min="0" max="100"')+
+      field('boardGrain','필름그레인','range','0','min="0" max="100"')+
+      select('boardImageMode','이미지 배치',{cover:'채우기',tile:'반복'})+field('boardTile','반복 크기 (px)','number','120','min="40" max="600"')+
+      upload('boardImage','판서 배경 이미지','image/png,image/jpeg,image/webp,image/gif,image/avif')+'</div>'+
+      '<details class="ra-toolbar-more" open><summary>요소별 색상</summary><div class="ra-fields ra-board-colors">'+palette+'</div></details>'+
+      '<details class="ra-toolbar-more"><summary>글꼴·카드·관계선</summary><div class="ra-fields ra-toolbar-fields">'+
+      select('boardFont','판서 글꼴',{'':'기본 고딕',serif:'명조',sans:'고딕',mono:'고정폭',uploaded:'본문 업로드 글꼴',custom:'판서 전용 업로드 글꼴'})+
+      upload('board','판서 전용 글꼴','.ttf,.otf,.woff,.woff2')+numberFields+'</div></details>'+
+      '<button type="button" data-ra-reset-board>판서 디자인 기본값 복원</button></div>';
+  }
   function setup(){
     panel=document.createElement('section');
     panel.id='readerAppearance';
-    const tabs={base:'배경·본문',bar:'상단바',heading:'소제목·강조',...roles};
+    const tabs={base:'배경·본문',bar:'상단바',heading:'소제목·강조',board:'판서 디자인',...roles};
     panel.innerHTML='<div class="ra-tabs ra-appearance-tabs" role="tablist" aria-label="읽기 화면 꾸미기">'+Object.entries(tabs).map(([id,label])=>'<button type="button" role="tab" id="ra-tab-'+id+'" aria-controls="ra-panel-'+id+'" data-ra-tab="'+id+'">'+label+'</button>').join('')+'</div><label class="ra-switch" data-ra-reading-toggle><input type="checkbox" data-ra="enabled">본문 꾸미기 적용</label>'+
       '<div id="ra-panel-base" role="tabpanel" aria-labelledby="ra-tab-base" data-ra-pane="base" class="ra-fields">'+
       colors('background','배경색','#fffdf5')+colors('ink','본문 글자색','#222222')+
@@ -329,7 +420,7 @@
       (id==='double'?'<label class="ra-switch ra-wide"><input type="checkbox" data-ra="alternate">연속 대사에 다른 색 사용</label>'+
       select('palette','번갈아 쓸 색 수',{2:'2색',3:'3색',4:'4색'})+
       ['A','B','C','D'].map((letter,i)=>field('alternate'+letter,'대사 색 '+(i+1),'color',['#1c6379','#9a3860','#43632a','#8a4c23'][i])).join(''):'')+'</div>').join('')+
-      toolbarOptions()+headingOptions()+
+      toolbarOptions()+headingOptions()+boardOptions()+
       '<div class="ra-preview" aria-label="미리보기">본문 <span data-reader-style="single">‘작은따옴표’</span> <span data-reader-style="double" data-reader-turn2="0" data-reader-turn3="0" data-reader-turn4="0">“첫 대사.”</span> <span data-reader-style="double" data-reader-turn2="1" data-reader-turn3="1" data-reader-turn4="1">“다음 대사.”</span> <span data-reader-style="paren">(괄호)</span></div><p role="status" class="ra-status"></p>';
     organizeViewerSettings(panel);
     status=panel.querySelector('.ra-status');
@@ -342,8 +433,8 @@
         if(selected&&focus)button.focus();
       }
       for(const pane of panel.querySelectorAll('[data-ra-pane]'))pane.hidden=pane.dataset.raPane!==id;
-      panel.querySelector('[data-ra-reading-toggle]').hidden=['bar','heading'].includes(id);
-      panel.querySelector('.ra-preview').hidden=['bar','heading'].includes(id);
+      panel.querySelector('[data-ra-reading-toggle]').hidden=['bar','heading','board'].includes(id);
+      panel.querySelector('.ra-preview').hidden=['bar','heading','board'].includes(id);
     }
     tab('base');
     for(const button of tabButtons){
@@ -375,6 +466,13 @@
       show('[data-ra="barImageMode"]',barImage);
       show('[data-ra-file="barImage"]',barImage);
       show('[data-ra-remove="barImage"]',barImage&&files.has('barImage'));
+      const boardPattern=state.boardPattern||'none',boardImage=boardPattern==='image';
+      show('[data-ra="boardStrength"]',boardPattern!=='none');
+      show('[data-ra="boardTile"]',boardImage&&state.boardImageMode==='tile');
+      show('[data-ra="boardImageMode"]',boardImage);
+      show('[data-ra-file="boardImage"]',boardImage);
+      show('[data-ra-remove="boardImage"]',boardImage&&files.has('boardImage'));
+      show('[data-ra-remove="board"]',activeFonts.has('board'));
       const headingMode=state.headingMode||'line';
       for(const [property,visible] of Object.entries({headingBackground:headingMode==='fill',headingLine:headingMode==='line',headingInk:headingMode!=='original'})){
         show('[data-ra="'+property+'"]',visible);
@@ -391,7 +489,10 @@
         else if(control.type==='number'||control.type==='range'||control.type==='color')control.value=control.defaultValue;
         else control.selectedIndex=0;
       }
-      showRelevantOptions();
+      for(const input of panel.querySelectorAll('[data-ra-board-hex]')){
+        const key=input.dataset.raBoardHex;input.value=color(state[key],boardColors[key][1]);input.removeAttribute('aria-invalid');
+      }
+      showRelevantOptions();updateBoardPreview();
     }
     sync();
     void ready.then(showRelevantOptions);
@@ -412,7 +513,32 @@
         theme.value='';sync();save();
       }catch(error){report(error.message);}
     };
+    const boardTheme=panel.querySelector('[data-ra-board-theme]');
+    boardTheme.onchange=()=>{
+      if(!Object.hasOwn(boardThemes,boardTheme.value))return;
+      const theme=boardThemes[boardTheme.value];
+      for(const [key,[,fallback]] of Object.entries(boardColors))state[key]=theme[key]||fallback;
+      sync();save(true);
+    };
+    panel.querySelector('[data-ra-reset-board]').onclick=async()=>{
+      try{
+        await asset('boardImage','delete');await asset('board','delete');
+        if(files.has('boardImage'))URL.revokeObjectURL(files.get('boardImage'));files.delete('boardImage');
+        if(activeFonts.has('board'))document.fonts.delete(activeFonts.get('board'));activeFonts.delete('board');
+        for(const key of Object.keys(state))if(key.startsWith('board'))delete state[key];
+        boardTheme.value='';sync();save(true);
+      }catch(error){report(error.message);}
+    };
+    for(const input of panel.querySelectorAll('[data-ra-board-hex]')){
+      const commit=()=>{
+        const key=input.dataset.raBoardHex,value=input.value.trim().replace(/^#/,'');
+        if(!/^[0-9a-f]{6}$/i.test(value)){input.setAttribute('aria-invalid','true');report('6자리 HEX 색상 번호를 입력해 주세요.');return;}
+        state[key]='#'+value.toLowerCase();boardTheme.value='';sync();save(true);
+      };
+      input.addEventListener('change',commit);input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();commit();}});
+    }
     function enableFor(name){
+      if(name.startsWith('board')){boardTheme.value='';return;}
       if(name.startsWith('heading')||name.startsWith('md'))return;
       const isBar=name.startsWith('bar'),flag=isBar?'barEnabled':'enabled';
       if(name!==flag){state[flag]=true;panel.querySelector('[data-ra="'+flag+'"]').checked=true;}
@@ -423,6 +549,7 @@
         const name=control.dataset.ra;
         state[name]=control.type==='checkbox'?control.checked:control.value;
         enableFor(name);
+        if(Object.hasOwn(boardColors,name))panel.querySelector('[data-ra-board-hex="'+name+'"]').value=state[name];
         apply();
       });
       control.addEventListener('change',()=>{
@@ -430,8 +557,10 @@
         const name=control.dataset.ra;
         state[name]=control.type==='checkbox'?control.checked:control.value;
         enableFor(name);
+        if(Object.hasOwn(boardNumbers,name)){const [,fallback,min,max]=boardNumbers[name];state[name]=clamp(state[name],fallback,min,max);control.value=state[name];}
         showRelevantOptions();
-        save();
+        if(Object.hasOwn(boardColors,name))panel.querySelector('[data-ra-board-hex="'+name+'"]').value=state[name];
+        save(name.startsWith('board'));
       });
     }
     for(const button of panel.querySelectorAll('[data-ra-clear]'))button.onclick=()=>{delete state[button.dataset.raClear];sync();save();};
@@ -450,12 +579,14 @@
         await asset(id,'put',file);
         if(old)URL.revokeObjectURL(old);
         if(id==='barImage'){state.barPattern='image';enableFor('barPattern');}
+        else if(id==='boardImage'){state.boardPattern='image';enableFor('boardPattern');}
+        else if(id==='board'){state.boardFont='custom';state.boardFontRevision=Date.now();}
         else{
           if(id==='background')state.pattern='image';
           else {state[id+'Font']='custom';state[id+'FontRevision']=Date.now();}
           state.enabled=true;
         }
-        sync();save();
+        sync();save(id.startsWith('board'));
         report(file.name+' 저장 완료');
       }catch(error){report(error.message);}
       finally{input.value='';input.disabled=false;}
@@ -467,19 +598,19 @@
         if(imageAssets.has(id)){
           if(files.has(id))URL.revokeObjectURL(files.get(id));
           files.delete(id);
-          if(id==='barImage')state.barPattern='none';else state.pattern='none';
+          if(id==='barImage')state.barPattern='none';else if(id==='boardImage')state.boardPattern='none';else state.pattern='none';
         }else{
           if(activeFonts.has(id))document.fonts.delete(activeFonts.get(id));
           activeFonts.delete(id);delete state[id+'Font'];
         }
-        sync();save();
+        sync();save(id.startsWith('board'));
       }catch(error){report(error.message);}
     };
   }
   apply();
   document.addEventListener('DOMContentLoaded',setup,{once:true});
   window.readerAppearance={
-    decorate,ready,
+    decorate,ready,boardStyle,
     layout:()=>[
       state.headingMode||'line',state.headingSize||'',state.headingFont||'',
       state.headingFont==='uploaded'?readerState.fontId:'',
